@@ -1,0 +1,23 @@
+export type ExportFormat = 'webp' | 'jpeg' | 'png'
+
+export interface ImageOptions {
+  format: ExportFormat
+  quality: number
+  maxWidth: 0 | 800 | 1200 | 1920
+}
+
+export interface ImageResult {
+  blob: Blob
+  width: number
+  height: number
+  filename: string
+}
+
+export interface ImageItem {
+  id: string
+  file: File
+  previewUrl: string
+  status: 'ready' | 'processing' | 'done' | 'error'
+  result?: ImageResult
+  error?: string
+}

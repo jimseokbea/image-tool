@@ -1,0 +1,56 @@
+import { Archive, Check, Download, Image as ImageIcon, LoaderCircle, Trash2, X } from 'lucide-react'
+import type { ImageItem } from '../types/image'
+import './panels.css'
+
+export interface ImageListProps {
+  items: ImageItem[]
+  busy: boolean
+  zipping: boolean
+  onRemove: (id: string) => void
+  onReset: () => void
+  onDownload: (id: string) => void
+  onZip: () => void
+}
+
+const bytes = (value: number) => value < 1024 ? `${value.toLocaleString()} B` : value < 1024 * 1024 ? `${(value / 1024).toFixed(1)} KB` : `${(value / 1024 / 1024).toFixed(1)} MB`
+const statusText: Record<ImageItem['status'], string> = { ready: '대기', processing: '변환 중', done: '완료', error: '오류' }
+
+function savedSize(item: ImageItem) {
+  if (!item.result) return null
+  const delta = item.result.blob.size - item.file.size
+  const percentage = item.file.size ? Math.round((Math.abs(delta) / item.file.size) * 100) : 0
+  return <span className={delta > 0 ? 'size-delta is-larger' : 'size-delta'}>{delta > 0 ? `+${percentage}%` : `${percentage}% 절약`}</span>
+}
+
+export function ImageList({ items, busy, zipping, onRemove, onReset, onDownload, onZip }: ImageListProps) {
+  const completed = items.filter((item) => item.status === 'done')
+  return (
+    <section className="panel image-list" aria-label="파일 목록">
+      <div className="panel-heading panel-heading-actions"><div><span className="heading-icon"><ImageIcon /></span><h2>파일 목록</h2><span className="item-count">{items.length}</span></div>{items.length > 0 && <button className="text-button" type="button" onClick={onReset} disabled={busy}>전체 삭제</button>}</div>
+      <div className="panel-divider" />
+      {items.length === 0 ? <div className="empty-list"><ImageIcon /><strong>아직 추가된 이미지가 없습니다</strong><span>이미지를 끌어다 놓거나 파일을 선택해 주세요.</span></div> : <>
+        <ul className="image-items">
+          {items.map((item) => <li className="image-item" key={item.id}>
+            <img className="file-thumbnail" src={item.previewUrl} alt="" />
+            <div className="file-detail">
+              <strong title={item.file.name}>{item.file.name}</strong>
+              <span className="file-meta tabular-nums">
+                원본 {bytes(item.file.size)}{item.result && <> <i>→</i> 결과 {bytes(item.result.blob.size)} {savedSize(item)}</>}
+              </span>
+              {item.result && <span className="file-dimensions tabular-nums">{item.result.width} × {item.result.height}px</span>}
+              {item.error && <span className="file-error">{item.error}</span>}
+            </div>
+            <span className={`status-chip status-${item.status}`}>
+              {item.status === 'done' && <Check />}{item.status === 'processing' && <LoaderCircle />}{statusText[item.status]}
+            </span>
+            <div className="item-actions">
+              {item.status === 'done' && <button type="button" className="icon-button" aria-label={`${item.file.name} 다운로드`} onClick={() => onDownload(item.id)}><Download /></button>}
+              <button type="button" className="icon-button" aria-label={`${item.file.name} 삭제`} onClick={() => onRemove(item.id)} disabled={busy}>{item.status === 'error' ? <X /> : <Trash2 />}</button>
+            </div>
+          </li>)}
+        </ul>
+        {completed.length >= 2 && <button type="button" className="zip-button" onClick={onZip} disabled={zipping || busy}><Archive />{zipping ? 'ZIP 파일 생성 중…' : '전체 ZIP 다운로드'}<span>{completed.length}</span></button>}
+      </>}
+    </section>
+  )
+}
