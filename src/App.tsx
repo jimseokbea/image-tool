@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { CircleAlert } from 'lucide-react'
 import { Header } from './components/Header'
+import { FaqSection } from './components/FaqSection'
 import { Dropzone } from './components/Dropzone'
 import { BatchProgress } from './components/BatchProgress'
 import { ImageList } from './components/ImageList'
@@ -52,9 +53,17 @@ export default function App() {
       if (event.dataTransfer?.types.includes('Files')) event.preventDefault()
     }
     window.addEventListener('dragover', preventFileNavigation)
+    function suspendBatch(event: PageTransitionEvent) {
+      if (!event.persisted || !batch.current) return
+      batch.current.dispose.abort()
+      setItems((previous) => previous.map((item) => item.status === 'processing' ? { ...item, status: 'ready' } : item))
+      setProgress(null)
+    }
+    window.addEventListener('pagehide', suspendBatch)
     window.addEventListener('drop', preventFileNavigation)
     return () => {
       mounted.current = false
+      window.removeEventListener('pagehide', suspendBatch)
       batch.current?.dispose.abort()
       window.removeEventListener('dragover', preventFileNavigation)
       window.removeEventListener('drop', preventFileNavigation)
@@ -133,7 +142,7 @@ export default function App() {
       }
       if (skipped.length) {
         const more = skipped.length > 1 ? ` 외 ${skipped.length - 1}개` : ''
-        setNotice(`‘${skipped[0]}’${more} 파일을 추가할 수 없습니다. JPG, PNG, WebP 이미지를 선택하세요.`)
+        setNotice(`지원하지 않는 파일 형식입니다 (JPG, PNG, WebP만 가능). ‘${skipped[0]}’${more}`)
       }
       setAnnouncement(`이미지 ${added}개를 추가했습니다.`)
     } catch {
@@ -293,6 +302,7 @@ export default function App() {
             onReset={reset} onDownload={downloadItem} onZip={downloadArchive} />
         </div>
         <p className="sr-only" role="status">{announcement}</p>
+        <FaqSection />
       </main>
     </>
   )

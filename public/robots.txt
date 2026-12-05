@@ -1,0 +1,10 @@
+User-agent: Googlebot
+User-agent: Yeti
+User-agent: GPTBot
+User-agent: PerplexityBot
+User-agent: ClaudeBot
+User-agent: Google-Extended
+User-agent: *
+Allow: /
+
+Sitemap: https://YOUR-DOMAIN.pages.dev/sitemap.xml

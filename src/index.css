@@ -45,6 +45,12 @@ button:disabled { cursor: default; }
 .workbench-grid { display: grid; grid-template-columns: minmax(0, 1fr) 320px; grid-template-areas: "upload settings" "results settings"; align-items: start; gap: 20px 24px; }
 .upload-area { grid-area: upload; display: grid; min-width: 0; gap: 16px; }
 .import-progress { color: #596575; font-size: 13px; }
+.faq-section { margin-top: 48px; padding: 24px; background: #fff; border: 1px solid #e5e8ed; border-radius: 14px; }
+.faq-section h2 { margin-bottom: 12px; font-size: 20px; font-weight: 700; }
+.faq-section details { border-top: 1px solid #edf0f3; }
+.faq-section summary { padding: 16px 0; font-size: 15px; font-weight: 600; cursor: pointer; }
+.faq-section summary:focus-visible { outline: 2px solid #3182f6; outline-offset: 2px; }
+.faq-section p { max-width: 74ch; margin-bottom: 16px; color: #56616e; font-size: 14px; line-height: 1.7; }
 .settings-panel { grid-area: settings; }
 .image-list { grid-area: results; min-width: 0; }
 .drop-card { padding: 10px; background: #fff; border: 1px solid #dfe4eb; border-radius: 15px; }

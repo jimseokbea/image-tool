@@ -15,7 +15,7 @@ export function createImageArchive(results: ImageResult[]): Promise<Blob> {
       const dot = name.lastIndexOf('.')
       const stem = name.slice(0, dot)
       const extension = name.slice(dot)
-      let suffix = 2
+      let suffix = 1
       do {
         name = `${stem} (${suffix++})${extension}`
       } while (reserved.has(nameKey(name)) || used.has(nameKey(name)))
