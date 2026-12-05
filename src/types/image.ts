@@ -1,12 +1,14 @@
 export type ExportFormat = 'webp' | 'jpeg' | 'png'
 
 export interface ImageOptions {
+  keepOriginal: boolean
   format: ExportFormat
   quality: number
   maxWidth: 0 | 800 | 1200 | 1920
 }
 
 export interface ImageResult {
+  keptOriginal?: boolean
   blob: Blob
   width: number
   height: number

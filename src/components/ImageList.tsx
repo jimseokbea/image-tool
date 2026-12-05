@@ -16,7 +16,7 @@ const bytes = (value: number) => value < 1024 ? `${value.toLocaleString()} B` : 
 const statusText: Record<ImageItem['status'], string> = { ready: '대기', processing: '변환 중', done: '완료', error: '변환 실패' }
 
 function savedSize(item: ImageItem) {
-  if (!item.result) return null
+  if (!item.result || item.result.keptOriginal) return null
   const delta = item.result.blob.size - item.file.size
   const percentage = item.file.size ? (Math.abs(delta) / item.file.size) * 100 : 0
   const formattedPercentage = percentage < 1 && percentage > 0 ? percentage.toFixed(1) : Math.round(percentage).toString()
@@ -42,7 +42,7 @@ export function ImageList({ items, busy, zipping, onRemove, onReset, onDownload,
               {item.error && <span className="file-error">{item.error}</span>}
             </div>
             <span className={`status-chip status-${item.status}`}>
-              {item.status === 'done' && <Check />}{item.status === 'processing' && <LoaderCircle />}{statusText[item.status]}
+              {item.status === 'done' && <Check />}{item.status === 'processing' && <LoaderCircle />}{item.result?.keptOriginal ? '원본 유지 (이미 최적화됨)' : statusText[item.status]}
             </span>
             <div className="item-actions">
               {item.status === 'done' && <button type="button" className="icon-button" aria-label={`${item.file.name} 다운로드`} onClick={() => onDownload(item.id)}><Download /></button>}

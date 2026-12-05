@@ -1,8 +1,56 @@
-import type { ExportFormat, ImageOptions } from '../types/image'
+import type { ExportFormat, ImageOptions, ImageResult } from '../types/image'
+import UPNG from 'upng-js'
 
 export const MIME_BY_FORMAT: Record<ExportFormat, string> = { webp: 'image/webp', jpeg: 'image/jpeg', png: 'image/png' }
 const EXTENSION_BY_FORMAT: Record<ExportFormat, string> = { webp: 'webp', jpeg: 'jpg', png: 'png' }
 export type DrawingContext = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D
+
+function paletteSize(quality: number): number {
+  if (quality === 100) return 0
+  if (quality >= 80) return 256
+  if (quality >= 60) return 128
+  if (quality >= 40) return 64
+  return 32
+}
+
+export async function encodePixels(context: DrawingContext, options: ImageOptions, nativeEncode: () => Promise<Blob>) {
+  if (options.format !== 'png') return nativeEncode()
+  const { width, height } = context.canvas
+  const pixels = context.getImageData(0, 0, width, height)
+  const colors = paletteSize(options.quality)
+  let encoded = UPNG.encode([pixels.data.buffer], width, height, colors)
+  if (!completePng(encoded)) return nativeEncode()
+  if (colors && pixels.data.some((value, index) => index % 4 === 3 && value < 255)) {
+    // Quantization can merge rare transparent pixels with an opaque color.
+    const rgba = new Uint8Array(UPNG.toRGBA8(UPNG.decode(encoded))[0])
+    let changed = false
+    for (let i = 3; i < rgba.length; i += 4) {
+      if (rgba[i] === pixels.data[i]) continue
+      rgba[i] = pixels.data[i]
+      changed = true
+    }
+    if (changed) {
+      encoded = UPNG.encode([rgba.buffer], width, height, 0)
+      if (!completePng(encoded)) return nativeEncode()
+    }
+  }
+  return new Blob([encoded], { type: 'image/png' })
+}
+
+function completePng(encoded: ArrayBuffer) {
+  // UPNG's fixed output buffer can truncate a small, incompressible PNG.
+  const end = new DataView(encoded)
+  return encoded.byteLength >= 12 && end.getUint32(encoded.byteLength - 8) === 0x49454e44 &&
+    end.getUint32(encoded.byteLength - 4) === 0xae426082
+}
+
+export function finishResult(file: File, originalFormat: ExportFormat, options: ImageOptions,
+  blob: Blob, width: number, height: number, resized: boolean): ImageResult {
+  if (options.keepOriginal && !resized && originalFormat === options.format && blob.size > file.size) {
+    return { blob: file, width, height, filename: outputFilename(file.name, options.format), keptOriginal: true }
+  }
+  return { blob, width, height, filename: outputFilename(file.name, options.format) }
+}
 
 export function outputFilename(name: string, format: ExportFormat): string {
   const lastDot = name.lastIndexOf('.')

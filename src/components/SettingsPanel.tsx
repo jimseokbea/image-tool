@@ -22,7 +22,6 @@ export interface SettingsPanelProps {
 
 export function SettingsPanel({ options, onChange, onConvert, busy, converting, count, actionLabel, canConvert }: SettingsPanelProps) {
   const update = <K extends keyof ImageOptions>(key: K, value: ImageOptions[K]) => onChange({ ...options, [key]: value })
-  const qualityDisabled = options.format === 'png'
 
   return (
     <aside className="panel settings-panel" aria-label="변환 설정">
@@ -43,7 +42,7 @@ export function SettingsPanel({ options, onChange, onConvert, busy, converting, 
       <div className="setting-group quality-group">
         <div className="setting-label">
           <label htmlFor="image-quality">압축 품질</label>
-          <output htmlFor="image-quality">{qualityDisabled ? '무손실' : `${options.quality}%`}</output>
+          <output htmlFor="image-quality">{options.quality}%</output>
         </div>
         <input
           id="image-quality"
@@ -55,11 +54,11 @@ export function SettingsPanel({ options, onChange, onConvert, busy, converting, 
           value={options.quality}
           aria-valuetext={`${options.quality}%`}
           style={{ '--range-progress': `${((options.quality - 10) / 90) * 100}%` } as CSSProperties}
-          disabled={qualityDisabled || busy}
+          disabled={busy}
           onChange={(event) => update('quality', Number(event.target.value))}
         />
-        {!qualityDisabled && <div className="range-endpoints" aria-hidden="true"><span>10%</span><span>100%</span></div>}
-        {qualityDisabled && <p className="setting-help">PNG는 무손실 형식이라 품질을 조절하지 않습니다.</p>}
+        <div className="range-endpoints" aria-hidden="true"><span>10%</span><span>100%</span></div>
+        {options.format === 'png' && <p className="setting-help">100%는 무손실로 저장합니다. 품질을 낮추면 사용하는 색상 수가 줄어듭니다.</p>}
       </div>
 
       <div className="setting-group">
@@ -72,6 +71,11 @@ export function SettingsPanel({ options, onChange, onConvert, busy, converting, 
         </select>
       </div>
 
+      <label className="setting-group flex items-center gap-2 text-sm">
+        <input type="checkbox" checked={options.keepOriginal} disabled={busy} className="accent-brand"
+          onChange={(event) => update('keepOriginal', event.target.checked)} />
+        원본보다 커지면 원본 유지
+      </label>
       <button type="button" className="convert-button" onClick={onConvert} disabled={!canConvert || busy}>
         <ArrowRight />{actionLabel}{count > 0 && !converting && <span className="convert-count">{count}</span>}
       </button>

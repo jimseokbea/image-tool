@@ -71,7 +71,9 @@ export async function processBatch(jobs: readonly Job[], options: ImageOptions, 
   }
 
   if (typeof Worker !== 'undefined' && typeof OffscreenCanvas !== 'undefined') {
-    await Promise.all(Array.from({ length: Math.min(3, jobs.length) }, lane))
+    // Palette quantization needs several RGBA buffers per photo.
+    const limit = options.format === 'png' ? 1 : 3
+    await Promise.all(Array.from({ length: Math.min(limit, jobs.length) }, lane))
   }
   // Drain already-started retries even when a user has stopped the queue.
   while (!disposeSignal.aborted) {

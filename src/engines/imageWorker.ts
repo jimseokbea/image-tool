@@ -1,6 +1,6 @@
 /// <reference lib="webworker" />
-import { drawImageForFormat, hasValidOptions, MIME_BY_FORMAT, outputFilename, scaledSize } from './imageCodec'
-import { validateInputFile } from './imageCompressor'
+import { drawImageForFormat, encodePixels, finishResult, hasValidOptions, MIME_BY_FORMAT, scaledSize } from './imageCodec'
+import { inputFormat } from './imageCompressor'
 import type { WorkerReply, WorkerRequest } from './workerProtocol'
 
 const scope = self as unknown as DedicatedWorkerGlobalScope
@@ -14,7 +14,8 @@ reply({ type: supported ? 'ready' : 'unsupported' })
 scope.onmessage = async (event: MessageEvent<WorkerRequest>) => {
   if (!supported) { reply({ type: 'unsupported' }); return }
   const { file, options } = event.data
-  if (!(await validateInputFile(file))) { reply({ type: 'error', message: 'JPEG, PNG, WebP 파일만 변환할 수 있습니다.' }); return }
+  const originalFormat = await inputFormat(file)
+  if (!originalFormat) { reply({ type: 'error', message: 'JPEG, PNG, WebP 파일만 변환할 수 있습니다.' }); return }
   if (!hasValidOptions(options)) { reply({ type: 'error', message: '변환 옵션이 올바르지 않습니다.' }); return }
   let bitmap: ImageBitmap | undefined
   let canvas: OffscreenCanvas | undefined
@@ -27,6 +28,7 @@ scope.onmessage = async (event: MessageEvent<WorkerRequest>) => {
     }
     if (!bitmap.width || !bitmap.height) throw new Error('이미지 크기를 확인할 수 없습니다.')
     const { width, height } = scaledSize(bitmap.width, bitmap.height, options.maxWidth)
+    const resized = width !== bitmap.width
     canvas = new OffscreenCanvas(width, height)
     const context = canvas.getContext('2d')
     if (!context) throw new Error('이미지 변환을 초기화할 수 없습니다.')
@@ -34,9 +36,13 @@ scope.onmessage = async (event: MessageEvent<WorkerRequest>) => {
     bitmap.close(); bitmap = undefined
     const mimeType = MIME_BY_FORMAT[options.format]
     let blob: Blob
-    try { blob = await canvas.convertToBlob({ type: mimeType, quality: options.quality / 100 }) } catch { reply({ type: 'unsupported' }); return }
+    try { blob = await encodePixels(context, options, () => context.canvas.convertToBlob({ type: mimeType, quality: options.quality / 100 })) } catch (error) {
+      if (options.format === 'png') throw error
+      reply({ type: 'unsupported' })
+      return
+    }
     if (blob.type !== mimeType) { reply({ type: 'unsupported' }); return }
-    reply({ type: 'done', result: { blob, width, height, filename: outputFilename(file.name, options.format) } })
+    reply({ type: 'done', result: finishResult(file, originalFormat, options, blob, width, height, resized) })
   } catch (error) { reply({ type: 'error', message: error instanceof Error ? error.message : '이미지를 변환할 수 없습니다.' }) }
   finally { bitmap?.close(); if (canvas) { canvas.width = 0; canvas.height = 0 } }
 }

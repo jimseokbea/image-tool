@@ -23,7 +23,7 @@ function downloadUrl(url: string, filename: string) {
 
 export default function App() {
   const [items, setItems] = useState<ImageItem[]>([])
-  const [options, setOptions] = useState<ImageOptions>({ format: 'webp', quality: 80, maxWidth: 0 })
+  const [options, setOptions] = useState<ImageOptions>({ format: 'webp', quality: 80, maxWidth: 0, keepOriginal: true })
   const [operation, setOperation] = useState<Operation | null>(null)
   const [progress, setProgress] = useState<BatchProgressState | null>(null)
   const [importProgress, setImportProgress] = useState({ checked: 0, total: 0 })
@@ -148,7 +148,7 @@ export default function App() {
 
   function changeOptions(next: ImageOptions) {
     if (active.current) return
-    if (next.format === options.format && next.quality === options.quality && next.maxWidth === options.maxWidth) return
+    if (next.format === options.format && next.quality === options.quality && next.maxWidth === options.maxWidth && next.keepOriginal === options.keepOriginal) return
     setOptions(next)
     setProgress(null)
     if (items.some((item) => item.result)) setReconvert(true)
