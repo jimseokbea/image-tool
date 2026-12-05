@@ -44,6 +44,7 @@ button:disabled { cursor: default; }
 .page-intro p { margin-top: 9px; font-size: 15px; line-height: 1.7; color: #626e7d; letter-spacing: -.027em; word-break: keep-all; }
 .workbench-grid { display: grid; grid-template-columns: minmax(0, 1fr) 320px; grid-template-areas: "upload settings" "results settings"; align-items: start; gap: 20px 24px; }
 .upload-area { grid-area: upload; display: grid; min-width: 0; gap: 16px; }
+.import-progress { color: #596575; font-size: 13px; }
 .settings-panel { grid-area: settings; }
 .image-list { grid-area: results; min-width: 0; }
 .drop-card { padding: 10px; background: #fff; border: 1px solid #dfe4eb; border-radius: 15px; }

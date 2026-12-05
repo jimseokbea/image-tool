@@ -1,16 +1,5 @@
-import type { ExportFormat, ImageOptions, ImageResult } from '../types/image'
-
-const MIME_BY_FORMAT: Record<ExportFormat, string> = {
-  webp: 'image/webp',
-  jpeg: 'image/jpeg',
-  png: 'image/png',
-}
-
-const EXTENSION_BY_FORMAT: Record<ExportFormat, string> = {
-  webp: 'webp',
-  jpeg: 'jpg',
-  png: 'png',
-}
+import type { ImageOptions, ImageResult } from '../types/image'
+import { hasValidOptions, MIME_BY_FORMAT, outputFilename, scaledSize } from './imageCodec'
 
 function isSupportedImageHeader(bytes: Uint8Array): boolean {
   const isJpeg = bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff
@@ -48,18 +37,6 @@ export async function validateInputFile(file: File): Promise<boolean> {
   } catch {
     return false
   }
-}
-
-function outputFilename(name: string, format: ExportFormat): string {
-  const lastDot = name.lastIndexOf('.')
-  const stem = lastDot > 0 ? name.slice(0, lastDot) : name
-  return `${stem || 'image'}.${EXTENSION_BY_FORMAT[format]}`
-}
-
-function scaledSize(width: number, height: number, maxWidth: ImageOptions['maxWidth']) {
-  if (maxWidth === 0 || width <= maxWidth) return { width, height }
-  const scale = maxWidth / width
-  return { width: maxWidth, height: Math.max(1, Math.round(height * scale)) }
 }
 
 async function loadImage(file: File): Promise<{ width: number; height: number; draw: (context: CanvasRenderingContext2D, width: number, height: number) => void; dispose: () => void }> {
@@ -100,16 +77,6 @@ async function loadImage(file: File): Promise<{ width: number; height: number; d
     URL.revokeObjectURL(url)
     throw error
   }
-}
-
-function hasValidOptions(options: ImageOptions): boolean {
-  return (
-    (options.format === 'webp' || options.format === 'jpeg' || options.format === 'png') &&
-    (options.maxWidth === 0 || options.maxWidth === 800 || options.maxWidth === 1200 || options.maxWidth === 1920) &&
-    Number.isFinite(options.quality) &&
-    options.quality >= 10 &&
-    options.quality <= 100
-  )
 }
 
 function canvasToBlob(canvas: HTMLCanvasElement, mimeType: string, quality: number): Promise<Blob> {
@@ -169,5 +136,22 @@ export async function compressImage(file: File, options: ImageOptions): Promise<
     }
   } finally {
     source.dispose()
+  }
+}
+
+export async function createThumbnail(file: File): Promise<Blob> {
+  const source = await loadImage(file)
+  const canvas = document.createElement('canvas')
+  try {
+    const scale = Math.min(1, 96 / Math.max(source.width, source.height))
+    canvas.width = Math.max(1, Math.round(source.width * scale))
+    canvas.height = Math.max(1, Math.round(source.height * scale))
+    const context = canvas.getContext('2d')
+    if (!context) throw new Error('미리보기를 만들 수 없습니다.')
+    source.draw(context, canvas.width, canvas.height)
+    return await canvasToBlob(canvas, 'image/png', 1)
+  } finally {
+    source.dispose()
+    canvas.width = canvas.height = 0
   }
 }

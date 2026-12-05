@@ -16,14 +16,13 @@ export interface SettingsPanelProps {
   busy: boolean
   converting: boolean
   count: number
-  progress: number
+  actionLabel: string
   canConvert: boolean
 }
 
-export function SettingsPanel({ options, onChange, onConvert, busy, converting, count, progress, canConvert }: SettingsPanelProps) {
+export function SettingsPanel({ options, onChange, onConvert, busy, converting, count, actionLabel, canConvert }: SettingsPanelProps) {
   const update = <K extends keyof ImageOptions>(key: K, value: ImageOptions[K]) => onChange({ ...options, [key]: value })
   const qualityDisabled = options.format === 'png'
-  const buttonText = converting ? `변환 중 ${Math.round(progress)}%` : '변환 시작'
 
   return (
     <aside className="panel settings-panel" aria-label="변환 설정">
@@ -74,14 +73,8 @@ export function SettingsPanel({ options, onChange, onConvert, busy, converting, 
       </div>
 
       <button type="button" className="convert-button" onClick={onConvert} disabled={!canConvert || busy}>
-        <ArrowRight />{buttonText}{count > 0 && !converting && <span className="convert-count">{count}</span>}
+        <ArrowRight />{actionLabel}{count > 0 && !converting && <span className="convert-count">{count}</span>}
       </button>
-      {converting && (
-        <div className="conversion-progress" role="progressbar" aria-label="변환 진행률"
-          aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress}>
-          <span style={{ width: `${progress}%` }} />
-        </div>
-      )}
     </aside>
   )
 }

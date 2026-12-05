@@ -24,6 +24,8 @@ PNG는 무손실 포맷이어서 품질 조절을 제공하지 않습니다. 투
 - `src/types/image.ts`에서 파일 상태, 변환 옵션, 결과를 정의합니다.
 - `src/engines/imageCompressor.ts`에서 Canvas를 사용해 크기와 포맷을 바꿉니다. `src/engines/imageArchive.ts`에서 ZIP을 만듭니다.
 - `src/components/`에서 파일 목록, 드롭 영역, 설정 패널과 헤더를 표시합니다.
-- `src/App.tsx`에서 순차 변환, 다운로드, 미리보기 메모리 해제를 관리합니다.
+- `src/engines/batchProcessor.ts`는 최대 3개의 워커로 파일을 배분합니다. `imageWorker.ts`가 백그라운드에서 변환하며 지원되지 않는 환경에서는 브라우저의 기본 Canvas로 한 장씩 처리합니다.
+- **변환 취소**를 누르면 대기열이 멈추고 이미 시작한 파일은 완료됩니다. **남은 파일 변환**으로 이어서 처리할 수 있습니다.
+- `src/App.tsx`에서 진행 상태, 다운로드와 URL 해제를 관리합니다. 목록에는 긴 변이 최대 96px인 미리보기를 사용합니다.
 
 `npm run lint`로 코드를 검사하고 `npm run build`로 타입 검사와 배포용 빌드를 실행합니다. 빌드한 `dist/`를 정적 호스팅에 올릴 수 있습니다.

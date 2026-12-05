@@ -16,8 +16,15 @@ export interface ImageResult {
 export interface ImageItem {
   id: string
   file: File
-  previewUrl: string
+  previewUrl?: string
   status: 'ready' | 'processing' | 'done' | 'error'
   result?: ImageResult
   error?: string
+}
+
+export interface BatchProgressState {
+  total: number
+  succeeded: number
+  failed: number
+  phase: 'running' | 'cancelling' | 'cancelled' | 'finished'
 }

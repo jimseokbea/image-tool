@@ -13,13 +13,14 @@ export interface ImageListProps {
 }
 
 const bytes = (value: number) => value < 1024 ? `${value.toLocaleString()} B` : value < 1024 * 1024 ? `${(value / 1024).toFixed(1)} KB` : `${(value / 1024 / 1024).toFixed(1)} MB`
-const statusText: Record<ImageItem['status'], string> = { ready: '대기', processing: '변환 중', done: '완료', error: '오류' }
+const statusText: Record<ImageItem['status'], string> = { ready: '대기', processing: '변환 중', done: '완료', error: '변환 실패' }
 
 function savedSize(item: ImageItem) {
   if (!item.result) return null
   const delta = item.result.blob.size - item.file.size
-  const percentage = item.file.size ? Math.round((Math.abs(delta) / item.file.size) * 100) : 0
-  return <span className={delta > 0 ? 'size-delta is-larger' : 'size-delta'}>{delta > 0 ? `+${percentage}%` : `${percentage}% 절약`}</span>
+  const percentage = item.file.size ? (Math.abs(delta) / item.file.size) * 100 : 0
+  const formattedPercentage = percentage < 1 && percentage > 0 ? percentage.toFixed(1) : Math.round(percentage).toString()
+  return <span className={delta > 0 ? 'size-delta is-larger' : 'size-delta'}>{delta > 0 ? `+${formattedPercentage}% 증가` : `${formattedPercentage}% 절약`}</span>
 }
 
 export function ImageList({ items, busy, zipping, onRemove, onReset, onDownload, onZip }: ImageListProps) {
@@ -31,7 +32,7 @@ export function ImageList({ items, busy, zipping, onRemove, onReset, onDownload,
       {items.length === 0 ? <div className="empty-list"><ImageIcon /><strong>아직 추가된 이미지가 없습니다</strong><span>이미지를 끌어다 놓거나 파일을 선택해 주세요.</span></div> : <>
         <ul className="image-items">
           {items.map((item) => <li className="image-item" key={item.id}>
-            <img className="file-thumbnail" src={item.previewUrl} alt="" />
+            {item.previewUrl ? <img className="file-thumbnail" src={item.previewUrl} alt="" loading="lazy" decoding="async" /> : <span className="file-thumbnail file-thumbnail-placeholder" role="img" aria-label={`${item.file.name} 미리보기 없음`}><ImageIcon /></span>}
             <div className="file-detail">
               <strong title={item.file.name}>{item.file.name}</strong>
               <span className="file-meta tabular-nums">

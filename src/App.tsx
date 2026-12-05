@@ -2,11 +2,13 @@ import { useEffect, useRef, useState } from 'react'
 import { CircleAlert } from 'lucide-react'
 import { Header } from './components/Header'
 import { Dropzone } from './components/Dropzone'
+import { BatchProgress } from './components/BatchProgress'
 import { ImageList } from './components/ImageList'
 import { SettingsPanel } from './components/SettingsPanel'
-import { compressImage, validateInputFile } from './engines/imageCompressor'
+import { createThumbnail, validateInputFile } from './engines/imageCompressor'
+import { processBatch } from './engines/batchProcessor'
 import { createImageArchive } from './engines/imageArchive'
-import type { ImageItem, ImageOptions, ImageResult } from './types/image'
+import type { BatchProgressState, ImageItem, ImageOptions, ImageResult } from './types/image'
 
 type Operation = 'adding' | 'converting' | 'zipping'
 
@@ -23,15 +25,25 @@ export default function App() {
   const [items, setItems] = useState<ImageItem[]>([])
   const [options, setOptions] = useState<ImageOptions>({ format: 'webp', quality: 80, maxWidth: 0 })
   const [operation, setOperation] = useState<Operation | null>(null)
-  const [progress, setProgress] = useState(0)
+  const [progress, setProgress] = useState<BatchProgressState | null>(null)
+  const [importProgress, setImportProgress] = useState({ checked: 0, total: 0 })
+  const [reconvert, setReconvert] = useState(false)
   const [notice, setNotice] = useState('')
   const [announcement, setAnnouncement] = useState('')
   const active = useRef(false)
   const nextFileId = useRef(1)
+  const nextPicker = useRef<HTMLInputElement>(null)
   const mounted = useRef(true)
+  const batch = useRef<{ cancel: AbortController; dispose: AbortController } | null>(null)
   const ownedUrls = useRef(new Map<string, string>())
   const busy = operation !== null
-  const pendingCount = items.filter((item) => item.status !== 'done').length
+  const resuming = progress?.phase === 'cancelled'
+  const pending = items.filter((item) => resuming ? item.status === 'ready' : item.status !== 'done')
+  const retryErrors = pending.length > 0 && pending.every((item) => item.status === 'error')
+  let actionLabel = '변환 시작'
+  if (resuming) actionLabel = '남은 파일 변환'
+  else if (retryErrors) actionLabel = '실패 파일 다시 변환'
+  else if (reconvert) actionLabel = '다시 변환'
 
   useEffect(() => {
     mounted.current = true
@@ -43,6 +55,7 @@ export default function App() {
     window.addEventListener('drop', preventFileNavigation)
     return () => {
       mounted.current = false
+      batch.current?.dispose.abort()
       window.removeEventListener('dragover', preventFileNavigation)
       window.removeEventListener('drop', preventFileNavigation)
       urls.forEach((url) => URL.revokeObjectURL(url))
@@ -78,32 +91,58 @@ export default function App() {
     if (mounted.current) setOperation(null)
   }
 
-  async function addFiles(files: File[]) {
+  function updateItem(id: string, patch: Partial<ImageItem>) {
+    setItems((previous) => previous.map((item) => item.id === id ? { ...item, ...patch } : item))
+  }
+
+  async function addFiles(files: File[], nextBatch = false) {
     if (!files.length || !begin('adding')) return
-    const additions: ImageItem[] = []
+    setImportProgress({ checked: 0, total: files.length })
+    if (!nextBatch) setProgress(null)
+    const newItems: ImageItem[] = []
+    let added = 0
+    const skipped: string[] = []
     try {
-      const valid = await Promise.all(files.map(validateInputFile))
-      if (!mounted.current) return
-      const skipped: string[] = []
-      files.forEach((file, index) => {
-        if (!valid[index]) {
+      for (const [index, file] of files.entries()) {
+        const valid = await validateInputFile(file)
+        if (!mounted.current) return
+        // Keep damaged files with a supported extension in the batch for a per-file error.
+        if (valid || /\.(jpe?g|png|webp)$/i.test(file.name)) {
+          const id = String(nextFileId.current++)
+          let previewUrl: string | undefined
+          if (nextBatch && added === 0) {
+            for (const key of ownedUrls.current.keys()) releaseUrl(key)
+            setItems([])
+            setProgress(null)
+            setReconvert(false)
+          }
+          if (valid) {
+            // Conversion reports decode errors. A failed thumbnail can use the list placeholder.
+            const thumbnail = await createThumbnail(file).catch(() => undefined)
+            if (!mounted.current) return
+            if (thumbnail) previewUrl = urlFor('preview:' + id, thumbnail)
+          }
+          const item: ImageItem = { id, file, previewUrl, status: 'ready' }
+          if (nextBatch) newItems.push(item)
+          setItems((previous) => [...previous, item])
+          added++
+        } else {
           skipped.push(file.name)
-          return
         }
-        const id = String(nextFileId.current++)
-        additions.push({ id, file, previewUrl: urlFor('preview:' + id, file), status: 'ready' })
-      })
-      setItems((previous) => [...previous, ...additions])
+        setImportProgress({ checked: index + 1, total: files.length })
+      }
       if (skipped.length) {
         const more = skipped.length > 1 ? ` 외 ${skipped.length - 1}개` : ''
         setNotice(`‘${skipped[0]}’${more} 파일을 추가할 수 없습니다. JPG, PNG, WebP 이미지를 선택하세요.`)
       }
-      setAnnouncement(`이미지 ${additions.length}개를 추가했습니다.`)
+      setAnnouncement(`이미지 ${added}개를 추가했습니다.`)
     } catch {
-      for (const item of additions) releaseUrl('preview:' + item.id)
       if (mounted.current) setNotice('파일을 불러올 수 없습니다. 파일을 다시 선택해 주세요.')
     } finally {
       finish()
+    }
+    if (mounted.current && newItems.length) {
+      await convertItems(newItems, null, newItems.length === 1)
     }
   }
 
@@ -111,6 +150,8 @@ export default function App() {
     if (active.current) return
     if (next.format === options.format && next.quality === options.quality && next.maxWidth === options.maxWidth) return
     setOptions(next)
+    setProgress(null)
+    if (items.some((item) => item.result)) setReconvert(true)
     releaseUrl('zip')
     for (const item of items) releaseUrl('result:' + item.id)
     setItems((previous) => previous.map((item) => (
@@ -125,6 +166,8 @@ export default function App() {
     releaseUrl('result:' + id)
     releaseUrl('zip')
     setItems((previous) => previous.filter((item) => item.id !== id))
+    setProgress(null)
+    if (items.length === 1) setReconvert(false)
     setNotice('')
     setAnnouncement('파일을 목록에서 삭제했습니다.')
   }
@@ -135,37 +178,63 @@ export default function App() {
     setItems([])
     setNotice('')
     setAnnouncement('파일 목록을 비웠습니다.')
-    setProgress(0)
+    setProgress(null)
+    setReconvert(false)
   }
 
-  async function convertAll() {
-    const pending = items.filter((item) => item.status !== 'done')
+  async function convertItems(pending: ImageItem[], previous: BatchProgressState | null, single: boolean) {
     if (!pending.length || !begin('converting')) return
-    setProgress(0)
-    let successes = 0
+    const run = { cancel: new AbortController(), dispose: new AbortController() }
+    if (pending.some((item) => item.status === 'error')) {
+      const retryIds = new Set(pending.map((item) => item.id))
+      setItems((previous) => previous.map((item) => retryIds.has(item.id) && item.status === 'error'
+        ? { ...item, status: 'ready', error: undefined } : item))
+    }
+    batch.current = run
+    const total = previous?.total ?? pending.length
+    let succeeded = previous?.succeeded ?? 0
+    let failed = previous?.failed ?? 0
+    const publish = (phase: BatchProgressState['phase']) => setProgress({ total, succeeded, failed, phase })
+    const recordProgress = () => publish(run.cancel.signal.aborted ? 'cancelling' : 'running')
+    setReconvert(false)
+    publish('running')
     try {
-      for (const [index, item] of pending.entries()) {
-        if (!mounted.current) return
-        const update = (patch: Partial<ImageItem>) => setItems((previous) =>
-          previous.map((entry) => entry.id === item.id ? { ...entry, ...patch } : entry))
-        update({ status: 'processing', error: undefined })
-        try {
-          const result = await compressImage(item.file, options)
-          if (!mounted.current) return
-          update({ status: 'done', result })
-          successes += 1
-          if (items.length === 1) downloadUrl(urlFor('result:' + item.id, result.blob), result.filename)
-        } catch (error) {
-          if (!mounted.current) return
-          update({ status: 'error', error: error instanceof Error ? error.message : '이미지를 변환할 수 없습니다.' })
-        }
-        setProgress(Math.round(((index + 1) / pending.length) * 100))
+      await processBatch(pending, options, {
+        signal: run.cancel.signal,
+        disposeSignal: run.dispose.signal,
+        onStart: (id) => updateItem(id, { status: 'processing', error: undefined }),
+        onSuccess: (id, result) => {
+          updateItem(id, { status: 'done', result })
+          succeeded++
+          recordProgress()
+          if (single) downloadUrl(urlFor('result:' + id, result.blob), result.filename)
+        },
+        onFailure: (id, message) => {
+          updateItem(id, { status: 'error', error: message })
+          failed++
+          recordProgress()
+        },
+      })
+      if (!run.dispose.signal.aborted) {
+        const cancelled = run.cancel.signal.aborted && succeeded + failed < total
+        publish(cancelled ? 'cancelled' : 'finished')
+        setAnnouncement(`${cancelled ? '변환 취소' : '작업 종료'}. 성공 ${succeeded}장, 실패 ${failed}장.`)
       }
-      const failed = pending.length - successes
-      setAnnouncement(`변환 완료 ${successes}개${failed ? `, 실패 ${failed}개` : ''}`)
+    } catch {
+      if (!run.dispose.signal.aborted) {
+        setItems((previous) => previous.map((item) => item.status === 'processing' ? { ...item, status: 'ready' } : item))
+        setNotice('변환이 중단되었습니다. 남은 파일을 다시 변환해 주세요.')
+        setProgress(null)
+      }
     } finally {
+      batch.current = null
       finish()
     }
+  }
+
+  function cancelBatch() {
+    batch.current?.cancel.abort()
+    setProgress((current) => current?.phase === 'running' ? { ...current, phase: 'cancelling' } : current)
   }
 
   function downloadItem(id: string) {
@@ -199,12 +268,27 @@ export default function App() {
         </div>
         <div className="workbench-grid">
           <div className="upload-area">
+            {progress && <BatchProgress progress={progress} onCancel={cancelBatch}
+              resultCount={items.filter((item) => item.result).length} busy={busy} zipping={operation === 'zipping'}
+              onDownload={() => {
+                const results = items.filter((item) => item.result)
+                if (results.length === 1) downloadItem(results[0].id)
+                else void downloadArchive()
+              }}
+              onNext={() => nextPicker.current?.click()} />}
             <Dropzone busy={busy} adding={operation === 'adding'} onFiles={addFiles} />
+            <input ref={nextPicker} hidden type="file" multiple accept=".jpg,.jpeg,.png,.webp" aria-label="다음 작업 이미지 선택"
+              onChange={(event) => {
+                const files = Array.from(event.currentTarget.files ?? [])
+                event.currentTarget.value = ''
+                void addFiles(files, true)
+              }} />
+            {operation === 'adding' && <p className="import-progress tabular-nums">미리보기 준비 중 · {importProgress.checked} / {importProgress.total}장</p>}
             {notice && <div className="notice" role="alert"><CircleAlert size={17} aria-hidden="true" />{notice}</div>}
           </div>
-          <SettingsPanel options={options} onChange={changeOptions} onConvert={convertAll} busy={busy}
-            converting={operation === 'converting'} count={pendingCount} progress={progress}
-            canConvert={pendingCount > 0} />
+          <SettingsPanel options={options} onChange={changeOptions} onConvert={() => convertItems(pending, resuming ? progress : null, items.length === 1)} busy={busy}
+            converting={operation === 'converting'} count={pending.length} actionLabel={actionLabel}
+            canConvert={pending.length > 0} />
           <ImageList items={items} busy={busy} zipping={operation === 'zipping'} onRemove={removeItem}
             onReset={reset} onDownload={downloadItem} onZip={downloadArchive} />
         </div>

@@ -28,8 +28,19 @@
 .convert-button:disabled, .zip-button:disabled { cursor: not-allowed; background: #b8d4fa; }
 .convert-button svg, .zip-button svg { width: 17px; height: 17px; }
 .convert-count { min-width: 18px; height: 18px; display: inline-grid; place-items: center; border-radius: 9px; background: rgba(255,255,255,.23); font-size: 11px; }
-.conversion-progress { height: 3px; margin-top: 10px; overflow: hidden; border-radius: 2px; background: #e8f1fe; }
-.conversion-progress span { display: block; height: 100%; border-radius: inherit; background: #3182f6; transition: width .2s ease; }
+.batch-progress { padding: 16px 18px; border: 1px solid #dbe9fc; border-radius: 12px; background: #f8fbff; color: #333d4b; }
+.batch-progress-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.batch-progress strong { display: block; font-size: 14px; }
+.batch-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.batch-actions button { width: auto; min-height: 36px; }
+.save-batch { padding: 0 12px; border-radius: 7px; background: #3182f6; color: white; font-size: 13px; font-weight: 600; }
+.save-batch:hover:not(:disabled) { background: #2272df; }
+.save-batch:disabled { opacity: .6; }
+.batch-progress p { margin: 5px 0 0; color: #657280; font-size: 12px; line-height: 1.45; }
+.batch-progress-meter { height: 6px; margin-top: 12px; overflow: hidden; border-radius: 4px; background: #dbe9fc; }
+.batch-progress-meter span { display: block; height: 100%; border-radius: inherit; background: #3182f6; transition: width .2s ease; }
+.cancel-button { flex: 0 0 auto; min-height: 31px; padding: 0 10px; border: 1px solid #d7dce2; border-radius: 7px; background: #fff; color: #56616e; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
+.cancel-button:hover:not(:disabled) { border-color: #b8c0ca; background: #f2f4f6; }.cancel-button:disabled { cursor: wait; opacity: .65; }
 .image-list { padding: 20px 22px; }
 .panel-heading-actions { justify-content: space-between; }
 .panel-heading-actions > div { display: flex; align-items: center; gap: 9px; }
@@ -43,6 +54,8 @@
 .image-items { list-style: none; margin: 0; padding: 0; }
 .image-item { display: grid; grid-template-columns: 48px minmax(0, 1fr) auto auto; align-items: center; gap: 12px; padding: 11px 0; border-bottom: 1px solid #f0f2f4; }
 .file-thumbnail { width: 48px; height: 48px; object-fit: cover; border-radius: 7px; background: #f2f4f6; }
+.file-thumbnail-placeholder { display: grid; place-items: center; color: #9aa4af; }
+.file-thumbnail-placeholder svg { width: 20px; height: 20px; }
 .file-detail { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
 .file-detail strong { overflow: hidden; color: #333d4b; font-size: 13px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .file-meta, .file-dimensions { color: #626f7d; font-size: 12px; }
@@ -50,7 +63,7 @@
 .file-dimensions { color: #657280; }
 .size-delta { margin-left: 3px; color: #6b7684; font-weight: 600; }
 .size-delta.is-larger { color: #4e5968; }
-.file-error { color: #56616e; font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; }
+.file-error { color: #b35454; font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; }
 .status-chip { display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-width: 50px; padding: 5px 7px; border-radius: 5px; background: #f2f4f6; color: #6b7684; font-size: 11px; font-weight: 600; white-space: nowrap; }
 .status-chip svg { width: 12px; height: 12px; }
 .status-done, .status-processing, .status-error { background: #f2f4f6; color: #6b7684; }.status-processing svg { animation: panel-spin 1s linear infinite; }
@@ -61,6 +74,9 @@
 @keyframes panel-spin { to { transform: rotate(360deg); } }
 @media (max-width: 560px) {
   .settings-panel, .image-list { padding: 18px; }
+  .batch-progress { padding: 14px; }
+  .batch-progress-header { flex-direction: column; }
+  .cancel-button { width: 100%; }
   .image-item {
     grid-template-columns: 42px minmax(0, 1fr) auto;
     grid-template-areas: "thumb details actions" "thumb status actions";
