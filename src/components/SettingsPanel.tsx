@@ -1,5 +1,5 @@
 import { ArrowRight, SlidersHorizontal } from 'lucide-react'
-import type { CSSProperties } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
 import type { ExportFormat, ImageOptions } from '../types/image'
 import './panels.css'
 
@@ -10,6 +10,7 @@ const formats: Array<{ value: ExportFormat; label: string; recommended?: boolean
 ]
 
 export interface SettingsPanelProps {
+  children?: ReactNode
   options: ImageOptions
   onChange: (options: ImageOptions) => void
   onConvert: () => void
@@ -20,7 +21,7 @@ export interface SettingsPanelProps {
   canConvert: boolean
 }
 
-export function SettingsPanel({ options, onChange, onConvert, busy, converting, count, actionLabel, canConvert }: SettingsPanelProps) {
+export function SettingsPanel({ children, options, onChange, onConvert, busy, converting, count, actionLabel, canConvert }: SettingsPanelProps) {
   const update = <K extends keyof ImageOptions>(key: K, value: ImageOptions[K]) => onChange({ ...options, [key]: value })
 
   return (
@@ -61,7 +62,7 @@ export function SettingsPanel({ options, onChange, onConvert, busy, converting, 
         {options.format === 'png' && <p className="setting-help">100%는 무손실로 저장합니다. 품질을 낮추면 사용하는 색상 수가 줄어듭니다.</p>}
       </div>
 
-      <div className="setting-group">
+      {children ?? <div className="setting-group">
         <label className="setting-label" htmlFor="max-width"><span>최대 가로폭</span></label>
         <select id="max-width" value={options.maxWidth} disabled={busy} onChange={(event) => update('maxWidth', Number(event.target.value) as ImageOptions['maxWidth'])}>
           <option value={0}>원본 크기 유지</option>
@@ -69,7 +70,7 @@ export function SettingsPanel({ options, onChange, onConvert, busy, converting, 
           <option value={1200}>1200px</option>
           <option value={800}>800px</option>
         </select>
-      </div>
+      </div>}
 
       <label className="setting-group flex items-center gap-2 text-sm">
         <input type="checkbox" checked={options.keepOriginal} disabled={busy} className="accent-brand"

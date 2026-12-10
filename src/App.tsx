@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { CircleAlert } from 'lucide-react'
+import { ResizeSettings } from './components/ResizeSettings'
+import { SplitWorkspace } from './components/SplitWorkspace'
 import { Header } from './components/Header'
 import { FaqSection } from './components/FaqSection'
 import { Dropzone } from './components/Dropzone'
@@ -23,6 +25,7 @@ function downloadUrl(url: string, filename: string) {
 }
 
 export default function App() {
+  const [mode, setMode] = useState<'compress' | 'resize' | 'split'>('compress')
   const [items, setItems] = useState<ImageItem[]>([])
   const [options, setOptions] = useState<ImageOptions>({ format: 'webp', quality: 80, maxWidth: 0, keepOriginal: true })
   const [operation, setOperation] = useState<Operation | null>(null)
@@ -157,7 +160,7 @@ export default function App() {
 
   function changeOptions(next: ImageOptions) {
     if (active.current) return
-    if (next.format === options.format && next.quality === options.quality && next.maxWidth === options.maxWidth && next.keepOriginal === options.keepOriginal) return
+    if (next.format === options.format && next.quality === options.quality && next.maxWidth === options.maxWidth && next.keepOriginal === options.keepOriginal && next.resize === options.resize) return
     setOptions(next)
     setProgress(null)
     if (items.some((item) => item.result)) setReconvert(true)
@@ -267,15 +270,27 @@ export default function App() {
     }
   }
 
+  const resize = options.resize
+  const validResize = resize?.preset !== 'custom' || Number.isSafeInteger(resize.pixels) && resize.pixels > 0 && resize.pixels <= 32767
+
   return (
     <>
       <Header />
       <main className="workbench">
         <div className="page-intro">
-          <h1>이미지 압축 및 변환</h1>
-          <p>여러 이미지의 용량을 줄이고, 원하는 포맷으로 한 번에 저장하세요.</p>
+          <h1>{mode === 'split' ? '상세페이지 자르기' : mode === 'resize' ? '일괄 리사이즈' : '이미지 압축 및 변환'}</h1>
+          <p>{mode === 'split' ? '절단 위치를 확인하고 각 조각을 원하는 포맷으로 저장하세요.' : mode === 'resize' ? '판매 채널이나 블로그에 맞는 크기로 여러 장을 한 번에 저장하세요.' : '여러 이미지의 용량을 줄이고, 원하는 포맷으로 한 번에 저장하세요.'}</p>
         </div>
-        <div className="workbench-grid">
+        <nav className="mode-nav" aria-label="이미지 작업 모드">
+          {(['compress', 'resize', 'split'] as const).map((key, i) => <button key={key} type="button" disabled={busy}
+            aria-pressed={mode === key} onClick={() => {
+              if (key !== 'split' && (key === 'resize') !== Boolean(options.resize)) {
+                changeOptions({ ...options, resize: key === 'resize' ? { preset: 'store', upscale: false } : undefined })
+              }
+              setMode(key)
+            }}>{['일괄 압축·변환', '일괄 리사이즈', '상세페이지 자르기'][i]}</button>)}
+        </nav>
+        {mode === 'split' ? <SplitWorkspace /> : <div className="workbench-grid">
           <div className="upload-area">
             {progress && <BatchProgress progress={progress} onCancel={cancelBatch}
               resultCount={items.filter((item) => item.result).length} busy={busy} zipping={operation === 'zipping'}
@@ -297,10 +312,12 @@ export default function App() {
           </div>
           <SettingsPanel options={options} onChange={changeOptions} onConvert={() => convertItems(pending, resuming ? progress : null, items.length === 1)} busy={busy}
             converting={operation === 'converting'} count={pending.length} actionLabel={actionLabel}
-            canConvert={pending.length > 0} />
+            canConvert={pending.length > 0 && validResize}>
+            {resize && <ResizeSettings value={resize} disabled={busy} onChange={next => changeOptions({ ...options, resize: next })} />}
+          </SettingsPanel>
           <ImageList items={items} busy={busy} zipping={operation === 'zipping'} onRemove={removeItem}
             onReset={reset} onDownload={downloadItem} onZip={downloadArchive} />
-        </div>
+        </div>}
         <p className="sr-only" role="status">{announcement}</p>
         <FaqSection />
       </main>

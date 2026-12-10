@@ -2,12 +2,13 @@ import { useRef, useState } from 'react'
 import { Upload } from 'lucide-react'
 
 interface DropzoneProps {
+  single?: boolean
   busy: boolean
   adding: boolean
   onFiles: (files: File[]) => void
 }
 
-export function Dropzone({ busy, adding, onFiles }: DropzoneProps) {
+export function Dropzone({ busy, adding, onFiles, single = false }: DropzoneProps) {
   const input = useRef<HTMLInputElement>(null)
   const dragDepth = useRef(0)
   const [over, setOver] = useState(false)
@@ -45,7 +46,7 @@ export function Dropzone({ busy, adding, onFiles }: DropzoneProps) {
           <div className="photo-print print-front"><div className="print-window"><i /></div></div>
         </div>
         <h2 id="drop-heading">{over && !busy ? '여기에 놓아 파일을 추가하세요' : '이미지를 여기에 놓으세요'}</h2>
-        <p>JPG, PNG, WebP <span aria-hidden="true">·</span> 여러 장 선택 가능</p>
+        <p>JPG, PNG, WebP <span aria-hidden="true">·</span> {single ? '한 장 선택' : '여러 장 선택 가능'}</p>
         <button type="button" className="browse-button" onClick={() => input.current?.click()} disabled={busy}>
           <Upload size={16} strokeWidth={1.8} aria-hidden="true" />
           {adding ? '파일 확인 중…' : '파일 선택'}
@@ -54,7 +55,7 @@ export function Dropzone({ busy, adding, onFiles }: DropzoneProps) {
           ref={input}
           type="file"
           accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
-          multiple
+          multiple={!single}
           hidden
           aria-label="이미지 파일 선택"
           onChange={(event) => {

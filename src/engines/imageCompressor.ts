@@ -1,5 +1,7 @@
 import type { ExportFormat, ImageOptions, ImageResult } from '../types/image'
-import { encodePixels, finishResult, hasValidOptions, MIME_BY_FORMAT, scaledSize } from './imageCodec'
+import { encodePixels, finishResult, hasValidOptions, MIME_BY_FORMAT } from './imageCodec'
+
+import { resizeLayout, renderResize } from './resizeEngine'
 
 function formatFromHeader(bytes: Uint8Array): ExportFormat | undefined {
   const isJpeg = bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff
@@ -45,7 +47,7 @@ export async function validateInputFile(file: File): Promise<boolean> {
   return !!(await inputFormat(file))
 }
 
-async function loadImage(file: File): Promise<{ width: number; height: number; draw: (context: CanvasRenderingContext2D, width: number, height: number) => void; dispose: () => void }> {
+export async function loadImage(file: File): Promise<{ image: CanvasImageSource; width: number; height: number; draw: (context: CanvasRenderingContext2D, width: number, height: number) => void; dispose: () => void }> {
   if (typeof createImageBitmap === 'function') {
     let bitmap: ImageBitmap
     try {
@@ -54,6 +56,7 @@ async function loadImage(file: File): Promise<{ width: number; height: number; d
       throw new Error('이미지 파일을 읽을 수 없습니다.')
     }
     return {
+      image: bitmap,
       width: bitmap.width,
       height: bitmap.height,
       draw: (context, width, height) => context.drawImage(bitmap, 0, 0, width, height),
@@ -74,6 +77,7 @@ async function loadImage(file: File): Promise<{ width: number; height: number; d
       image.src = url
     })
     return {
+      image,
       width: image.naturalWidth,
       height: image.naturalHeight,
       draw: (context, width, height) => context.drawImage(image, 0, 0, width, height),
@@ -85,7 +89,7 @@ async function loadImage(file: File): Promise<{ width: number; height: number; d
   }
 }
 
-function canvasToBlob(canvas: HTMLCanvasElement, mimeType: string, quality: number): Promise<Blob> {
+export function canvasToBlob(canvas: HTMLCanvasElement, mimeType: string, quality: number): Promise<Blob> {
   return new Promise((resolve, reject) => {
     canvas.toBlob((blob) => {
       if (blob) resolve(blob)
@@ -110,7 +114,8 @@ export async function compressImage(file: File, options: ImageOptions): Promise<
   try {
     if (!source.width || !source.height) throw new Error('이미지 크기를 확인할 수 없습니다.')
 
-    const { width, height } = scaledSize(source.width, source.height, options.maxWidth)
+    const layout = resizeLayout(source.width, source.height, options)
+    const { width, height } = layout
     const canvas = document.createElement('canvas')
     try {
       canvas.width = width
@@ -118,17 +123,7 @@ export async function compressImage(file: File, options: ImageOptions): Promise<
       const context = canvas.getContext('2d')
       if (!context) throw new Error('이미지 변환을 초기화할 수 없습니다.')
 
-      if (width !== source.width || height !== source.height) {
-        context.imageSmoothingEnabled = true
-        context.imageSmoothingQuality = 'high'
-      }
-
-      // JPEG does not support alpha; white makes transparent pixels predictable.
-      if (options.format === 'jpeg') {
-        context.fillStyle = '#ffffff'
-        context.fillRect(0, 0, width, height)
-      }
-      source.draw(context, width, height)
+      renderResize(context, source.image, layout, options)
 
       const mimeType = MIME_BY_FORMAT[options.format]
       const blob = await encodePixels(context, options, () => canvasToBlob(canvas, mimeType, options.quality / 100))
@@ -136,7 +131,7 @@ export async function compressImage(file: File, options: ImageOptions): Promise<
         throw new Error(`${options.format.toUpperCase()} 형식은 이 브라우저에서 지원하지 않습니다.`)
       }
 
-      return finishResult(file, originalFormat, options, blob, width, height, width !== source.width)
+      return finishResult(file, originalFormat, options, blob, width, height, width !== source.width || height !== source.height || layout.square)
     } finally {
       canvas.width = 0
       canvas.height = 0

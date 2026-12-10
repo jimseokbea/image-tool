@@ -1,6 +1,15 @@
 export type ExportFormat = 'webp' | 'jpeg' | 'png'
 
+export type ResizeSpec =
+  | { preset: 'store'; upscale: boolean }
+  | { preset: 'square' }
+  | { preset: 'blog' }
+  | { preset: 'custom'; axis: 'width' | 'height'; pixels: number }
+
+export type SplitSpec = { by: 'count' | 'height'; value: number }
+
 export interface ImageOptions {
+  resize?: ResizeSpec
   keepOriginal: boolean
   format: ExportFormat
   quality: number

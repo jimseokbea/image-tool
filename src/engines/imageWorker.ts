@@ -1,5 +1,6 @@
 /// <reference lib="webworker" />
-import { drawImageForFormat, encodePixels, finishResult, hasValidOptions, MIME_BY_FORMAT, scaledSize } from './imageCodec'
+import { encodePixels, finishResult, hasValidOptions, MIME_BY_FORMAT } from './imageCodec'
+import { resizeLayout, renderResize } from './resizeEngine'
 import { inputFormat } from './imageCompressor'
 import type { WorkerReply, WorkerRequest } from './workerProtocol'
 
@@ -27,12 +28,13 @@ scope.onmessage = async (event: MessageEvent<WorkerRequest>) => {
       return
     }
     if (!bitmap.width || !bitmap.height) throw new Error('이미지 크기를 확인할 수 없습니다.')
-    const { width, height } = scaledSize(bitmap.width, bitmap.height, options.maxWidth)
-    const resized = width !== bitmap.width
+    const layout = resizeLayout(bitmap.width, bitmap.height, options)
+    const { width, height } = layout
+    const resized = width !== bitmap.width || height !== bitmap.height || layout.square
     canvas = new OffscreenCanvas(width, height)
     const context = canvas.getContext('2d')
     if (!context) throw new Error('이미지 변환을 초기화할 수 없습니다.')
-    drawImageForFormat(context, bitmap, width, height, bitmap.width, bitmap.height, options.format)
+    renderResize(context, bitmap, layout, options)
     bitmap.close(); bitmap = undefined
     const mimeType = MIME_BY_FORMAT[options.format]
     let blob: Blob
