@@ -11,9 +11,14 @@ import { SettingsPanel } from './components/SettingsPanel'
 import { createThumbnail, validateInputFile } from './engines/imageCompressor'
 import { processBatch } from './engines/batchProcessor'
 import { createImageArchive } from './engines/imageArchive'
-import type { BatchProgressState, ImageItem, ImageOptions, ImageResult } from './types/image'
+import { isValidResizeLength } from './engines/resizeEngine'
+import { createResizeSelection, defaultResizePreset, resizePresets, resolveResize } from './engines/resizePresets'
+import type { BatchProgressState, ImageItem, ImageOptions, ImageResult, ResizePreset, ResizeSelection } from './types/image'
 
 type Operation = 'adding' | 'converting' | 'zipping'
+type EditorMode = 'compress' | 'resize'
+
+const defaultImageOptions: ImageOptions = { format: 'webp', quality: 80, maxWidth: 0, keepOriginal: true }
 
 function downloadUrl(url: string, filename: string) {
   const link = document.createElement('a')
@@ -25,9 +30,12 @@ function downloadUrl(url: string, filename: string) {
 }
 
 export default function App() {
-  const [mode, setMode] = useState<'compress' | 'resize' | 'split'>('compress')
+  const [editorMode, setEditorMode] = useState<EditorMode>('compress')
+  const [splitOpen, setSplitOpen] = useState(false)
   const [items, setItems] = useState<ImageItem[]>([])
-  const [options, setOptions] = useState<ImageOptions>({ format: 'webp', quality: 80, maxWidth: 0, keepOriginal: true })
+  const [compressOptions, setCompressOptions] = useState(defaultImageOptions)
+  const [resizeOptions, setResizeOptions] = useState<ImageOptions>({ ...defaultImageOptions, format: defaultResizePreset.defaultFormat })
+  const [resizeSelection, setResizeSelection] = useState(() => createResizeSelection(defaultResizePreset))
   const [operation, setOperation] = useState<Operation | null>(null)
   const [progress, setProgress] = useState<BatchProgressState | null>(null)
   const [importProgress, setImportProgress] = useState({ checked: 0, total: 0 })
@@ -40,6 +48,10 @@ export default function App() {
   const mounted = useRef(true)
   const batch = useRef<{ cancel: AbortController; dispose: AbortController } | null>(null)
   const ownedUrls = useRef(new Map<string, string>())
+  const mode = splitOpen ? 'split' : editorMode
+  const options = editorMode === 'resize' ? resizeOptions : compressOptions
+  const resizePreset = resizePresets.find(({ id }) => id === resizeSelection.presetId) ?? defaultResizePreset
+  const validResize = editorMode !== 'resize' || resizePreset.mode !== 'custom' || isValidResizeLength(resizeSelection.pixels)
   const busy = operation !== null
   const resuming = progress?.phase === 'cancelled'
   const pending = items.filter((item) => resuming ? item.status === 'ready' : item.status !== 'done')
@@ -158,10 +170,7 @@ export default function App() {
     }
   }
 
-  function changeOptions(next: ImageOptions) {
-    if (active.current) return
-    if (next.format === options.format && next.quality === options.quality && next.maxWidth === options.maxWidth && next.keepOriginal === options.keepOriginal && next.resize === options.resize) return
-    setOptions(next)
+  function invalidateResults() {
     setProgress(null)
     if (items.some((item) => item.result)) setReconvert(true)
     releaseUrl('zip')
@@ -170,6 +179,35 @@ export default function App() {
       item.status === 'ready' ? item : { ...item, status: 'ready', error: undefined, result: undefined }
     )))
     setAnnouncement('')
+  }
+
+  function changeOptions(next: ImageOptions) {
+    if (active.current) return
+    if (next.format === options.format && next.quality === options.quality && next.maxWidth === options.maxWidth && next.keepOriginal === options.keepOriginal) return
+    if (editorMode === 'resize') setResizeOptions(next)
+    else setCompressOptions(next)
+    invalidateResults()
+  }
+
+  function changeResizePreset(next: ResizePreset) {
+    if (active.current || next.id === resizePreset.id) return
+    setResizeSelection(createResizeSelection(next))
+    setResizeOptions((previous) => ({ ...previous, format: next.defaultFormat }))
+    invalidateResults()
+  }
+
+  function changeResizeSelection(next: ResizeSelection) {
+    if (active.current) return
+    setResizeSelection(next)
+    invalidateResults()
+  }
+
+  function changeMode(next: EditorMode | 'split') {
+    if (active.current) return
+    setSplitOpen(next === 'split')
+    if (next === 'split' || next === editorMode) return
+    setEditorMode(next)
+    invalidateResults()
   }
 
   function removeItem(id: string) {
@@ -195,7 +233,10 @@ export default function App() {
   }
 
   async function convertItems(pending: ImageItem[], previous: BatchProgressState | null, single: boolean) {
-    if (!pending.length || !begin('converting')) return
+    if (!pending.length || !validResize || !begin('converting')) return
+    const batchOptions = editorMode === 'resize'
+      ? { ...options, resize: resolveResize(resizePreset, resizeSelection) }
+      : options
     const run = { cancel: new AbortController(), dispose: new AbortController() }
     if (pending.some((item) => item.status === 'error')) {
       const retryIds = new Set(pending.map((item) => item.id))
@@ -211,7 +252,7 @@ export default function App() {
     setReconvert(false)
     publish('running')
     try {
-      await processBatch(pending, options, {
+      await processBatch(pending, batchOptions, {
         signal: run.cancel.signal,
         disposeSignal: run.dispose.signal,
         onStart: (id) => updateItem(id, { status: 'processing', error: undefined }),
@@ -270,9 +311,6 @@ export default function App() {
     }
   }
 
-  const resize = options.resize
-  const validResize = resize?.preset !== 'custom' || Number.isSafeInteger(resize.pixels) && resize.pixels > 0 && resize.pixels <= 32767
-
   return (
     <>
       <Header />
@@ -283,12 +321,7 @@ export default function App() {
         </div>
         <nav className="mode-nav" aria-label="이미지 작업 모드">
           {(['compress', 'resize', 'split'] as const).map((key, i) => <button key={key} type="button" disabled={busy}
-            aria-pressed={mode === key} onClick={() => {
-              if (key !== 'split' && (key === 'resize') !== Boolean(options.resize)) {
-                changeOptions({ ...options, resize: key === 'resize' ? { preset: 'store', upscale: false } : undefined })
-              }
-              setMode(key)
-            }}>{['일괄 압축·변환', '일괄 리사이즈', '상세페이지 자르기'][i]}</button>)}
+            aria-pressed={mode === key} onClick={() => changeMode(key)}>{['일괄 압축·변환', '일괄 리사이즈', '상세페이지 자르기'][i]}</button>)}
         </nav>
         {mode === 'split' ? <SplitWorkspace /> : <div className="workbench-grid">
           <div className="upload-area">
@@ -310,10 +343,12 @@ export default function App() {
             {operation === 'adding' && <p className="import-progress tabular-nums">미리보기 준비 중 · {importProgress.checked} / {importProgress.total}장</p>}
             {notice && <div className="notice" role="alert"><CircleAlert size={17} aria-hidden="true" />{notice}</div>}
           </div>
-          <SettingsPanel options={options} onChange={changeOptions} onConvert={() => convertItems(pending, resuming ? progress : null, items.length === 1)} busy={busy}
+          <SettingsPanel options={options} recommendedFormat={mode === 'resize' ? resizePreset.defaultFormat : 'webp'}
+            onChange={changeOptions} onConvert={() => convertItems(pending, resuming ? progress : null, items.length === 1)} busy={busy}
             converting={operation === 'converting'} count={pending.length} actionLabel={actionLabel}
             canConvert={pending.length > 0 && validResize}>
-            {resize && <ResizeSettings value={resize} disabled={busy} onChange={next => changeOptions({ ...options, resize: next })} />}
+            {mode === 'resize' && <ResizeSettings preset={resizePreset} value={resizeSelection} disabled={busy}
+              onPresetChange={changeResizePreset} onChange={changeResizeSelection} />}
           </SettingsPanel>
           <ImageList items={items} busy={busy} zipping={operation === 'zipping'} onRemove={removeItem}
             onReset={reset} onDownload={downloadItem} onZip={downloadArchive} />

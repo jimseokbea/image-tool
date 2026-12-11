@@ -3,8 +3,8 @@ import type { CSSProperties, ReactNode } from 'react'
 import type { ExportFormat, ImageOptions } from '../types/image'
 import './panels.css'
 
-const formats: Array<{ value: ExportFormat; label: string; recommended?: boolean }> = [
-  { value: 'webp', label: 'WebP', recommended: true },
+const formats: Array<{ value: ExportFormat; label: string }> = [
+  { value: 'webp', label: 'WebP' },
   { value: 'jpeg', label: 'JPEG' },
   { value: 'png', label: 'PNG' },
 ]
@@ -12,6 +12,7 @@ const formats: Array<{ value: ExportFormat; label: string; recommended?: boolean
 export interface SettingsPanelProps {
   children?: ReactNode
   options: ImageOptions
+  recommendedFormat?: ExportFormat
   onChange: (options: ImageOptions) => void
   onConvert: () => void
   busy: boolean
@@ -21,7 +22,7 @@ export interface SettingsPanelProps {
   canConvert: boolean
 }
 
-export function SettingsPanel({ children, options, onChange, onConvert, busy, converting, count, actionLabel, canConvert }: SettingsPanelProps) {
+export function SettingsPanel({ children, options, recommendedFormat = 'webp', onChange, onConvert, busy, converting, count, actionLabel, canConvert }: SettingsPanelProps) {
   const update = <K extends keyof ImageOptions>(key: K, value: ImageOptions[K]) => onChange({ ...options, [key]: value })
 
   return (
@@ -32,9 +33,9 @@ export function SettingsPanel({ children, options, onChange, onConvert, busy, co
       <fieldset className="setting-group">
         <legend>출력 포맷</legend>
         <div className="format-pills">
-          {formats.map(({ value, label, recommended }) => (
+          {formats.map(({ value, label }) => (
             <button key={value} type="button" className={`format-pill ${options.format === value ? 'is-selected' : ''}`} aria-pressed={options.format === value} onClick={() => update('format', value)} disabled={busy}>
-              {label}{recommended && <span>추천</span>}
+              {label}{value === recommendedFormat && <span>추천</span>}
             </button>
           ))}
         </div>
@@ -64,7 +65,7 @@ export function SettingsPanel({ children, options, onChange, onConvert, busy, co
 
       {children ?? <div className="setting-group">
         <label className="setting-label" htmlFor="max-width"><span>최대 가로폭</span></label>
-        <select id="max-width" value={options.maxWidth} disabled={busy} onChange={(event) => update('maxWidth', Number(event.target.value) as ImageOptions['maxWidth'])}>
+        <select id="max-width" value={options.maxWidth} disabled={busy} onChange={(event) => update('maxWidth', Number(event.target.value))}>
           <option value={0}>원본 크기 유지</option>
           <option value={1920}>1920px</option>
           <option value={1200}>1200px</option>

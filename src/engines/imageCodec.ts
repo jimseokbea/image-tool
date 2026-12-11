@@ -1,4 +1,4 @@
-import type { ExportFormat, ImageOptions, ImageResult } from '../types/image'
+import { MAX_IMAGE_DIMENSION, type ExportFormat, type ImageOptions, type ImageResult } from '../types/image'
 import UPNG from 'upng-js'
 
 export const MIME_BY_FORMAT: Record<ExportFormat, string> = { webp: 'image/webp', jpeg: 'image/jpeg', png: 'image/png' }
@@ -65,7 +65,7 @@ export function scaledSize(width: number, height: number, maxWidth: ImageOptions
 
 export function hasValidOptions(options: ImageOptions): boolean {
   return (options.format === 'webp' || options.format === 'jpeg' || options.format === 'png') &&
-    (options.maxWidth === 0 || options.maxWidth === 800 || options.maxWidth === 1200 || options.maxWidth === 1920) &&
+    Number.isSafeInteger(options.maxWidth) && options.maxWidth >= 0 && options.maxWidth <= MAX_IMAGE_DIMENSION &&
     Number.isFinite(options.quality) && options.quality >= 10 && options.quality <= 100
 }
 

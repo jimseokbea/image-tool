@@ -1,10 +1,23 @@
 export type ExportFormat = 'webp' | 'jpeg' | 'png'
 
+export const MAX_IMAGE_DIMENSION = 32_767
+export const MAX_IMAGE_PIXELS = 32_000_000
+
 export type ResizeSpec =
-  | { preset: 'store'; upscale: boolean }
-  | { preset: 'square' }
-  | { preset: 'blog' }
-  | { preset: 'custom'; axis: 'width' | 'height'; pixels: number }
+  | { mode: 'width' | 'height'; pixels: number; upscale: boolean }
+  | { mode: 'contain'; width: number; height: number }
+
+export type ResizePreset =
+  | { id: string; label: string; shopping?: true; defaultFormat: ExportFormat; mode: 'width'; pixels: number; upscale: boolean }
+  | { id: string; label: string; shopping?: true; defaultFormat: ExportFormat; mode: 'contain'; width: number; height: number }
+  | { id: string; label: string; shopping?: true; defaultFormat: ExportFormat; mode: 'custom'; axis: 'width' | 'height'; pixels: number; upscale: boolean }
+
+export interface ResizeSelection {
+  presetId: string
+  axis: 'width' | 'height'
+  pixels: number
+  upscale: boolean
+}
 
 export type SplitSpec = { by: 'count' | 'height'; value: number }
 
@@ -13,7 +26,7 @@ export interface ImageOptions {
   keepOriginal: boolean
   format: ExportFormat
   quality: number
-  maxWidth: 0 | 800 | 1200 | 1920
+  maxWidth: number
 }
 
 export interface ImageResult {
