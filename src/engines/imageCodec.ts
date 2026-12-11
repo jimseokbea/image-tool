@@ -1,5 +1,6 @@
 import { MAX_IMAGE_DIMENSION, type ExportFormat, type ImageOptions, type ImageResult } from '../types/image'
 import UPNG from 'upng-js'
+import { stripImageMetadata } from './imageMetadata'
 
 export const MIME_BY_FORMAT: Record<ExportFormat, string> = { webp: 'image/webp', jpeg: 'image/jpeg', png: 'image/png' }
 const EXTENSION_BY_FORMAT: Record<ExportFormat, string> = { webp: 'webp', jpeg: 'jpg', png: 'png' }
@@ -44,12 +45,23 @@ function completePng(encoded: ArrayBuffer) {
     end.getUint32(encoded.byteLength - 4) === 0xae426082
 }
 
-export function finishResult(file: File, originalFormat: ExportFormat, options: ImageOptions,
-  blob: Blob, width: number, height: number, resized: boolean): ImageResult {
+export async function finishResult(file: File, originalFormat: ExportFormat, options: ImageOptions,
+  blob: Blob, width: number, height: number, resized: boolean): Promise<ImageResult> {
+  const filename = outputFilename(file.name, options.format)
+  const encoded = { blob, width, height, filename }
   if (options.keepOriginal && !resized && originalFormat === options.format && blob.size > file.size) {
-    return { blob: file, width, height, filename: outputFilename(file.name, options.format), keptOriginal: true }
+    try {
+      const input = new Uint8Array(await file.arrayBuffer())
+      const cleaned = stripImageMetadata(input, originalFormat)
+      if (cleaned) {
+        const kept = cleaned === input ? file : new Blob([cleaned], { type: MIME_BY_FORMAT[originalFormat] })
+        return { blob: kept, width, height, filename, keptOriginal: true }
+      }
+    } catch {
+      return encoded
+    }
   }
-  return { blob, width, height, filename: outputFilename(file.name, options.format) }
+  return encoded
 }
 
 export function outputFilename(name: string, format: ExportFormat): string {

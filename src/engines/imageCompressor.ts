@@ -128,7 +128,7 @@ export async function compressImage(file: File, options: ImageOptions): Promise<
         throw new ImageProcessingError('settings', `${options.format.toUpperCase()} 형식은 이 브라우저에서 지원하지 않습니다.`)
       }
 
-      return finishResult(file, originalFormat, options, blob, width, height, width !== source.width || height !== source.height || layout.contain)
+      return await finishResult(file, originalFormat, options, blob, width, height, width !== source.width || height !== source.height || layout.contain)
     } finally {
       canvas.width = 0
       canvas.height = 0

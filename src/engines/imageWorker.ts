@@ -44,7 +44,8 @@ scope.onmessage = async (event: MessageEvent<WorkerRequest>) => {
       return
     }
     if (blob.type !== mimeType) { reply({ type: 'unsupported' }); return }
-    reply({ type: 'done', result: finishResult(file, originalFormat, options, blob, width, height, resized) })
+    const result = await finishResult(file, originalFormat, options, blob, width, height, resized)
+    reply({ type: 'done', result })
   } catch (error) { reply({ type: 'error', failure: asImageFailure(error) }) }
   finally { bitmap?.close(); if (canvas) { canvas.width = 0; canvas.height = 0 } }
 }

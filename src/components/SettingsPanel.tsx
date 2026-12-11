@@ -59,11 +59,14 @@ export function SettingsPanel({ children, options, recommendedFormat = 'webp', o
         </select>
       </div>}
 
-      <label className="setting-group flex items-center gap-2 text-sm">
-        <input type="checkbox" checked={options.keepOriginal} disabled={busy} className="accent-brand"
-          onChange={(event) => update('keepOriginal', event.target.checked)} />
-        원본보다 커지면 원본 유지
-      </label>
+      <div className="setting-group">
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" checked={options.keepOriginal} disabled={busy} className="accent-brand"
+            aria-describedby="metadata-note" onChange={(event) => update('keepOriginal', event.target.checked)} />
+          원본보다 커지면 원본 유지
+        </label>
+        <p id="metadata-note" className="setting-help">사진 속 위치정보(GPS)는 자동으로 지워져요.</p>
+      </div>
       <button type="button" className={`convert-button${count > 0 || converting ? ' mobile-convert-action' : ''}`}
         onClick={onConvert} disabled={!canConvert || busy}>
         <ArrowRight aria-hidden="true" />{converting ? '변환 중…' : actionLabel}

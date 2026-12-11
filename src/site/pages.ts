@@ -17,6 +17,11 @@ const localProcessing: FaqEntry = {
   answer: '사진은 브라우저 안에서만 읽고 처리합니다. 원본과 결과를 서버에 보내거나 저장하지 않습니다. 탭을 닫기 전에 필요한 결과를 다운로드하세요.',
 }
 
+const locationMetadata: FaqEntry = {
+  question: '사진 속 위치정보(GPS)는 어떻게 되나요?',
+  answer: '사진 속 위치정보(GPS)는 자동으로 지워져요. ‘원본보다 커지면 원본 유지’를 켜도 저장할 파일에서 위치정보를 지웁니다.',
+}
+
 export const toolPages: Record<ToolPageId, ToolPage> = {
   compress: {
     id: 'compress',
@@ -28,6 +33,7 @@ export const toolPages: Record<ToolPageId, ToolPage> = {
     intro: '여러 이미지의 용량을 줄이고, 원하는 포맷으로 한 번에 저장하세요.',
     faq: [
       localProcessing,
+      locationMetadata,
       {
         question: '한 번에 몇 장까지 변환할 수 있나요?',
         answer: '파일 수에 고정 상한을 두지 않습니다. Edge에서 4,000×3,000 이미지 50장을 테스트했습니다. 처리 가능한 양은 이미지 크기와 기기 메모리에 따라 달라집니다. WebP와 JPEG는 최대 3장씩, PNG는 1장씩 변환합니다.',
@@ -64,6 +70,7 @@ export const toolPages: Record<ToolPageId, ToolPage> = {
         answer: '가로나 세로 길이를 기준으로 원본 비율에 맞춰 크기를 바꿉니다. 정사각형 썸네일은 이미지를 가운데에 맞추고 남은 곳을 흰 여백으로 채웁니다. 가로폭 규격에서 작은 이미지를 키울지는 직접 선택할 수 있습니다.',
       },
       localProcessing,
+      locationMetadata,
     ],
   },
   split: {
