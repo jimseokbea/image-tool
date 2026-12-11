@@ -9,10 +9,10 @@
 .split-preview-status { margin: 6px 0 12px; color: #4e5968; font-size: 13px; font-weight: 600; }
 .split-preview-status:empty { margin: 0; }
 .split-overview-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(112px, 158px); gap: 12px; }
-.split-overview-stage { display: grid; place-items: center; min-width: 0; padding: 8px; border-radius: 9px; background: #f4f6f8; }
+.split-overview-stage { display: grid; place-items: start center; min-width: 0; max-height: 496px; overflow: auto; padding: 8px; border-radius: 9px; background: #f4f6f8; }
 .split-overview-stage:only-child { grid-column: 1 / -1; }
 .split-overview-image { position: relative; max-width: 100%; }
-.split-overview-image img { display: block; max-width: 100%; height: auto; max-height: 480px; }
+.split-overview-image img { display: block; max-width: 100%; height: auto; }
 .split-marker { position: absolute; inset-inline: 0; display: block; height: 12px; padding: 0; transform: translateY(-50%); }
 .split-marker::after { position: absolute; inset: 50% 0 auto; content: ""; border-top: 2px dashed #4e5968; box-shadow: 0 1px #fff; }
 .split-marker-moved::after { border-color: #3182f6; border-top-style: solid; }
