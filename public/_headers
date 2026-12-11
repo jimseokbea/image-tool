@@ -31,5 +31,5 @@
 /llms.txt
   Cache-Control: public, max-age=86400
 
-/fonts/OFL.txt
+/licenses/pretendard-ofl.txt
   Cache-Control: public, max-age=86400

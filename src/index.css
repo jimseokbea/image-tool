@@ -1,9 +1,10 @@
 @import "tailwindcss";
 @import "pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css";
+@import "../.framekit-font.local/framekit-ui.css";
 
 @theme {
   --color-brand: #3182f6;
-  --font-sans: "Pretendard Variable", SUIT, Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  --font-sans: "Framekit UI", "Pretendard Variable", SUIT, Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
 }
 
 :root {
