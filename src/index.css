@@ -38,6 +38,7 @@ button:disabled { cursor: default; }
 .workbench-grid { display: grid; grid-template-columns: minmax(0, 1fr) 320px; grid-template-areas: "upload settings" "results settings"; align-items: start; gap: 20px 24px; }
 .upload-area { grid-area: upload; display: grid; min-width: 0; gap: 16px; }
 .import-progress { color: #596575; font-size: 13px; }
+.mobile-import-confirmation, .drop-touch-heading { display: none; }
 .faq-section { margin-top: 48px; padding: 24px; background: #fff; border: 1px solid #e5e8ed; border-radius: 14px; }
 .faq-section h2 { margin-bottom: 12px; font-size: 20px; font-weight: 700; }
 .faq-section details { border-top: 1px solid #edf0f3; }
@@ -92,8 +93,25 @@ button:disabled { cursor: default; }
   .wordmark { font-size: 21px; gap: 8px; }
   .brand-mark { transform: scale(.88); margin: -2px; }
   .workbench { padding-top: 28px; padding-bottom: 36px; }
+  .workbench.has-mobile-action { padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px)); }
+  .mobile-import-confirmation { display: block; color: #4e5968; font-size: 13px; font-weight: 700; }
+  .convert-button.mobile-convert-action {
+    position: fixed; z-index: 2; width: auto; min-height: 48px;
+    inset-inline: max(16px, env(safe-area-inset-left, 0px)) max(16px, env(safe-area-inset-right, 0px));
+    bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+    box-shadow: 0 2px 8px #18243533;
+  }
+  .mobile-convert-action .convert-count::before { content: "("; }
+  .mobile-convert-action .convert-count::after { content: ")"; }
+  .mobile-convert-action .convert-count {
+    display: inline; min-width: auto; height: auto; background: transparent; color: inherit; font-size: inherit;
+  }
   .page-intro { margin-bottom: 20px; }
   .page-intro p { font-size: 14px; margin-top: 5px; }
   .workbench-grid { grid-template-columns: minmax(0, 1fr); grid-template-areas: "upload" "settings" "results"; }
   .drop-interior { min-height: 252px; padding-block: 20px; }
+}
+@media (pointer: coarse) {
+  .drop-pointer-heading { display: none; }
+  .drop-touch-heading { display: inline; }
 }

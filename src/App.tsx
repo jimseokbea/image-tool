@@ -39,6 +39,7 @@ export default function App() {
   const [operation, setOperation] = useState<Operation | null>(null)
   const [progress, setProgress] = useState<BatchProgressState | null>(null)
   const [importProgress, setImportProgress] = useState({ checked: 0, total: 0 })
+  const [addedCount, setAddedCount] = useState(0)
   const [reconvert, setReconvert] = useState(false)
   const [notice, setNotice] = useState('')
   const [announcement, setAnnouncement] = useState('')
@@ -121,6 +122,7 @@ export default function App() {
 
   async function addFiles(files: File[], nextBatch = false) {
     if (!files.length || !begin('adding')) return
+    setAddedCount(0)
     setImportProgress({ checked: 0, total: files.length })
     if (!nextBatch) setProgress(null)
     const newItems: ImageItem[] = []
@@ -159,7 +161,8 @@ export default function App() {
         const more = skipped.length > 1 ? ` 외 ${skipped.length - 1}개` : ''
         setNotice(`지원하지 않는 파일 형식입니다 (JPG, PNG, WebP만 가능). ‘${skipped[0]}’${more}`)
       }
-      setAnnouncement(`이미지 ${added}개를 추가했습니다.`)
+      setAddedCount(added)
+      if (added > 0) setAnnouncement(`${added}장 추가됨`)
     } catch {
       if (mounted.current) setNotice('파일을 불러올 수 없습니다. 파일을 다시 선택해 주세요.')
     } finally {
@@ -217,7 +220,10 @@ export default function App() {
     releaseUrl('zip')
     setItems((previous) => previous.filter((item) => item.id !== id))
     setProgress(null)
-    if (items.length === 1) setReconvert(false)
+    if (items.length === 1) {
+      setReconvert(false)
+      setAddedCount(0)
+    }
     setNotice('')
     setAnnouncement('파일을 목록에서 삭제했습니다.')
   }
@@ -226,6 +232,7 @@ export default function App() {
     if (active.current) return
     for (const key of ownedUrls.current.keys()) releaseUrl(key)
     setItems([])
+    setAddedCount(0)
     setNotice('')
     setAnnouncement('파일 목록을 비웠습니다.')
     setProgress(null)
@@ -314,7 +321,7 @@ export default function App() {
   return (
     <>
       <Header />
-      <main className="workbench">
+      <main className={`workbench${mode !== 'split' && (pending.length > 0 || operation === 'converting') ? ' has-mobile-action' : ''}`}>
         <div className="page-intro">
           <h1>{mode === 'split' ? '상세페이지 자르기' : mode === 'resize' ? '일괄 리사이즈' : '이미지 압축 및 변환'}</h1>
           <p>{mode === 'split' ? '절단 위치를 확인하고 각 조각을 원하는 포맷으로 저장하세요.' : mode === 'resize' ? '판매 채널이나 블로그에 맞는 크기로 여러 장을 한 번에 저장하세요.' : '여러 이미지의 용량을 줄이고, 원하는 포맷으로 한 번에 저장하세요.'}</p>
@@ -334,6 +341,7 @@ export default function App() {
               }}
               onNext={() => nextPicker.current?.click()} />}
             <Dropzone busy={busy} adding={operation === 'adding'} onFiles={addFiles} />
+            {addedCount > 0 && <p className="mobile-import-confirmation" aria-hidden="true">{addedCount.toLocaleString()}장 추가됨</p>}
             <input ref={nextPicker} hidden type="file" multiple accept=".jpg,.jpeg,.png,.webp" aria-label="다음 작업 이미지 선택"
               onChange={(event) => {
                 const files = Array.from(event.currentTarget.files ?? [])

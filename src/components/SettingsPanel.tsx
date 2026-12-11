@@ -64,8 +64,10 @@ export function SettingsPanel({ children, options, recommendedFormat = 'webp', o
           onChange={(event) => update('keepOriginal', event.target.checked)} />
         원본보다 커지면 원본 유지
       </label>
-      <button type="button" className="convert-button" onClick={onConvert} disabled={!canConvert || busy}>
-        <ArrowRight />{actionLabel}{count > 0 && !converting && <span className="convert-count">{count}</span>}
+      <button type="button" className={`convert-button${count > 0 || converting ? ' mobile-convert-action' : ''}`}
+        onClick={onConvert} disabled={!canConvert || busy}>
+        <ArrowRight aria-hidden="true" />{converting ? '변환 중…' : actionLabel}
+        {count > 0 && !converting && <span className="convert-count">{count}</span>}
       </button>
     </aside>
   )
