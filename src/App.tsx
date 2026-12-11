@@ -5,6 +5,7 @@ import { SplitWorkspace } from './components/SplitWorkspace'
 import { Header } from './components/Header'
 import { FaqSection } from './components/FaqSection'
 import { ToolNavigation } from './components/ToolNavigation'
+import { SiteFooter } from './components/SiteFooter'
 import { Dropzone } from './components/Dropzone'
 import { BatchProgress } from './components/BatchProgress'
 import { ImageList } from './components/ImageList'
@@ -405,6 +406,7 @@ export default function App() {
         <p className="sr-only" role="status">{announcement}</p>
         <FaqSection faq={page.faq} />
       </main>
+      <SiteFooter currentPath={page.path} />
     </>
   )
 }
