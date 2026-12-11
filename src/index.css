@@ -80,10 +80,6 @@ button:disabled { cursor: default; }
 .tool-fields { display: grid; gap: 16px; min-width: 0; }
 .tool-fields label { font-size: 14px; font-weight: 600; }
 .tool-fields select, .tool-fields input[type=number] { display: block; margin-top: 6px; width: 100%; border: 1px solid #cfd6df; border-radius: 8px; background: #fff; padding: 10px; }
-.split-scroll { max-height: 65vh; overflow: auto; margin-top: 16px; }
-.split-image { position: relative; width: fit-content; max-width: 100%; margin: auto; }
-.split-image img { display: block; max-width: 100%; height: auto; }
-.split-image i { position: absolute; left: 0; right: 0; border-top: 2px dashed #185bad; box-shadow: 0 1px white; pointer-events: none; }
 @media (max-width: 900px) {
   .topbar-inner, .workbench { width: calc(100% - 48px); }
   .workbench-grid { gap: 16px; }

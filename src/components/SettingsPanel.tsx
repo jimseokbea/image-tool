@@ -1,13 +1,8 @@
 import { ArrowRight, SlidersHorizontal } from 'lucide-react'
 import type { CSSProperties, ReactNode } from 'react'
 import type { ExportFormat, ImageOptions } from '../types/image'
+import { FormatOptions } from './FormatOptions'
 import './panels.css'
-
-const formats: Array<{ value: ExportFormat; label: string }> = [
-  { value: 'webp', label: 'WebP' },
-  { value: 'jpeg', label: 'JPEG' },
-  { value: 'png', label: 'PNG' },
-]
 
 export interface SettingsPanelProps {
   children?: ReactNode
@@ -30,16 +25,7 @@ export function SettingsPanel({ children, options, recommendedFormat = 'webp', o
       <div className="panel-heading"><span className="heading-icon"><SlidersHorizontal /></span><h2>변환 설정</h2></div>
       <div className="panel-divider" />
 
-      <fieldset className="setting-group">
-        <legend>출력 포맷</legend>
-        <div className="format-pills">
-          {formats.map(({ value, label }) => (
-            <button key={value} type="button" className={`format-pill ${options.format === value ? 'is-selected' : ''}`} aria-pressed={options.format === value} onClick={() => update('format', value)} disabled={busy}>
-              {label}{value === recommendedFormat && <span>추천</span>}
-            </button>
-          ))}
-        </div>
-      </fieldset>
+      <FormatOptions format={options.format} recommended={recommendedFormat} disabled={busy} onChange={value => update('format', value)} />
 
       <div className="setting-group quality-group">
         <div className="setting-label">

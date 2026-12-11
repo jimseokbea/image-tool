@@ -1,26 +1,15 @@
-import type { ExportFormat, ImageResult, SplitSpec } from '../types/image'
+import type { ExportFormat, ImageResult, SplitRow } from '../types/image'
 import { canvasToBlob, inputFormat, loadImage } from './imageCompressor'
 import { MIME_BY_FORMAT, outputFilename } from './imageCodec'
 
-export function splitRows(height: number, spec: SplitSpec): { top: number; height: number }[] {
-  const { value, by } = spec
-  if (!Number.isSafeInteger(height) || height < 1 || !Number.isSafeInteger(value) || value < 1) {
-    throw new Error('분할 기준은 1 이상의 정수로 입력해 주세요.')
-  }
-  if (by === 'count' && value > height) throw new Error('분할 개수가 원본 이미지의 세로 픽셀 수보다 많습니다.')
-  const count = by === 'count' ? value : Math.ceil(height / value)
-  if (count > 1000) throw new Error('한 번에 1,000조각까지 저장할 수 있습니다.')
-  const boundary = (i: number) => by === 'count' ? Math.floor(i * height / count) : Math.min(height, i * value)
-  return Array.from({ length: count }, (_, i) => ({ top: boundary(i), height: boundary(i + 1) - boundary(i) }))
-}
-
-export async function splitImage(file: File, spec: SplitSpec, format: ExportFormat, signal: AbortSignal,
+export async function splitImage(file: File, rows: readonly SplitRow[], format: ExportFormat, signal: AbortSignal,
   onProgress: (done: number) => void): Promise<ImageResult[]> {
   if (!await inputFormat(file)) throw new Error('JPG, PNG, WebP 이미지를 선택해 주세요.')
   const source = await loadImage(file)
   const canvas = document.createElement('canvas')
   try {
-    const rows = splitRows(source.height, spec)
+    const last = rows.at(-1)
+    if (!last || last.top + last.height !== source.height) throw new Error('미리보기와 원본 높이가 다릅니다. 파일을 다시 선택해 주세요.')
     const parts: ImageResult[] = []
     const base = outputFilename(file.name, format)
     const dot = base.lastIndexOf('.')

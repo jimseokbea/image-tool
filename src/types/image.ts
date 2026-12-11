@@ -21,6 +21,12 @@ export interface ResizeSelection {
 
 export type SplitSpec = { by: 'count' | 'height'; value: number }
 
+export type SplitCut = 'start' | 'moved' | 'whitespace' | 'fixed'
+export type SplitRow = { top: number; height: number; cut: SplitCut }
+
+export type SplitAnalysis = { width: number; height: number; whitespaceRows: Uint8Array }
+export type SplitAnalysisReply = { type: 'done'; analysis: SplitAnalysis } | { type: 'error'; message: string }
+
 export interface ImageOptions {
   resize?: ResizeSpec
   keepOriginal: boolean
