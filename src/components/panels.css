@@ -8,6 +8,8 @@
 .split-preview { padding: 20px 22px; }
 .split-preview-status { margin: 6px 0 12px; color: #4e5968; font-size: 13px; font-weight: 600; }
 .split-preview-status:empty { margin: 0; }
+.split-search-controls { margin-bottom: 12px; }
+.split-search-controls .cancel-button { width: auto; min-height: 40px; }
 .split-overview-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(112px, 158px); gap: 12px; }
 .split-overview-stage { display: grid; place-items: start center; min-width: 0; max-height: 496px; overflow: auto; padding: 8px; border-radius: 9px; background: #f4f6f8; }
 .split-overview-stage:only-child { grid-column: 1 / -1; }
@@ -16,10 +18,12 @@
 .split-marker { position: absolute; inset-inline: 0; display: block; height: 12px; padding: 0; transform: translateY(-50%); }
 .split-marker::after { position: absolute; inset: 50% 0 auto; content: ""; border-top: 2px dashed #4e5968; box-shadow: 0 1px #fff; }
 .split-marker-moved::after { border-color: #3182f6; border-top-style: solid; }
+.split-marker-expanded::after { border-top: 4px double #3182f6; }
 .split-marker-whitespace::after { border-color: #3182f6; }
 .split-piece-list { display: grid; align-content: start; gap: 5px; max-height: 496px; margin: 0; padding: 4px; overflow: auto; list-style: none; }
 .split-piece { display: grid; width: 100%; gap: 2px; padding: 6px 8px; border: 1px solid #e5e8ed; border-inline-start: 3px solid #8b95a1; border-radius: 6px; background: #fff; text-align: start; }
 .split-piece-moved, .split-piece-whitespace { border-inline-start-color: #3182f6; }
+.split-piece-expanded { border-inline-start: 3px double #3182f6; }
 .split-piece:hover, .split-piece[aria-pressed=true] { background: #f2f7ff; }
 .split-piece strong { font-size: 12px; font-weight: 700; }
 .split-piece span { color: #4e5968; font-size: 11px; line-height: 1.4; }

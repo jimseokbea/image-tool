@@ -1,8 +1,10 @@
-import type { SplitCut, SplitRow, SplitSpec } from '../types/image'
+import type { SplitCut, SplitRow, SplitSearch, SplitSpec } from '../types/image'
 
 const MAX_PIECES = 1000
 const MAX_SEARCH_RADIUS = 300
 const SEARCH_FRACTION = 0.15
+const MAX_EXPANDED_RADIUS = 600
+const EXPANDED_SEARCH_FRACTION = 0.30
 const NOISE_TOLERANCE = 24
 const HALF_GAP = 3
 
@@ -57,7 +59,7 @@ function nearestCut(target: number, lower: number, upper: number, eligible?: Uin
   return { top: target, cut: 'fixed' }
 }
 
-export function splitRows(height: number, spec: SplitSpec, whitespaceRows?: Uint8Array): SplitRow[] {
+export function splitRows(height: number, spec: SplitSpec, whitespaceRows?: Uint8Array, search: SplitSearch = 'default'): SplitRow[] {
   const { value, by } = spec
   if (!Number.isSafeInteger(height) || height < 1 || !Number.isSafeInteger(value) || value < 1) {
     throw new Error('분할 기준은 1 이상의 정수로 입력해 주세요.')
@@ -73,12 +75,15 @@ export function splitRows(height: number, spec: SplitSpec, whitespaceRows?: Uint
   const radius = Math.min(MAX_SEARCH_RADIUS, Math.floor(baseHeight * SEARCH_FRACTION))
 
   if (by === 'height') {
+    const heightRadius = search === 'expanded'
+      ? Math.min(MAX_EXPANDED_RADIUS, Math.floor(value * EXPANDED_SEARCH_FRACTION))
+      : radius
     let previous = 0
     while (height - previous > value) {
       if (cuts.length >= MAX_PIECES) throw new Error('한 번에 1,000조각까지 저장할 수 있습니다.')
       const target = previous + value
-      const cut = nearestCut(target, Math.max(previous + 1, target - radius), target, eligible)
-      cuts.push(cut)
+      const cut = nearestCut(target, Math.max(previous + 1, target - heightRadius), target, eligible)
+      cuts.push(target - cut.top > radius ? { top: cut.top, cut: 'expanded' } : cut)
       previous = cut.top
     }
   } else {

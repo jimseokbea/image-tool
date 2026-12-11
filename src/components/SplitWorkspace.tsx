@@ -32,6 +32,8 @@ export function SplitWorkspace() {
   const [spec, setSpec] = useState<SplitSpec>({ by: 'count', value: 3 })
   const [findWhitespace, setFindWhitespace] = useState(true)
   const [analysis, setAnalysis] = useState<AnalysisState | null>(null)
+  const [expandedRows, setExpandedRows] = useState<SplitRow[] | null>(null)
+  const [searchError, setSearchError] = useState('')
   const [format, setFormat] = useState<ExportFormat>('jpeg')
   const [, setDownloadUrl] = useBlobUrl()
   const [parts, setParts] = useState<ImageResult[]>([])
@@ -63,7 +65,7 @@ export function SplitWorkspace() {
     return () => controller.abort()
   }, [file, analyzing])
 
-  const { rows, invalid } = useMemo(() => {
+  const { rows: originalRows, invalid } = useMemo(() => {
     const noRows: SplitRow[] = []
     if (!size) return { rows: noRows, invalid: '' }
     if (findWhitespace && analysis && 'error' in analysis) return { rows: noRows, invalid: analysis.error }
@@ -78,12 +80,33 @@ export function SplitWorkspace() {
       return { rows: noRows, invalid: error instanceof Error ? error.message : '분할 기준을 확인해 주세요.' }
     }
   }, [size, findWhitespace, analysis, spec, analyzing])
+  const rows = expandedRows ?? originalRows
+  const canExpand = spec.by === 'height' && findWhitespace && originalRows.some(row => row.cut === 'fixed')
 
   function clearParts() {
     setDownloadUrl(null)
     setParts([])
     setZipFailed(false)
     setNotice('')
+  }
+
+  function resetSearch() {
+    setExpandedRows(null)
+    setSearchError('')
+  }
+
+  function changeSearch() {
+    if (busy || !canExpand || !size || !analysis || !('result' in analysis)) return
+    setSearchError('')
+    try {
+      const next = expandedRows ? null : splitRows(size.height, spec, analysis.result.whitespaceRows, 'expanded')
+      const nextRows = next ?? originalRows
+      if (nextRows.length !== rows.length || nextRows.some((row, index) => row.top !== rows[index].top)) clearParts()
+      setExpandedRows(next)
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : '여백을 다시 찾을 수 없습니다.'
+      setSearchError(reason)
+    }
   }
 
   async function choose(files: File[]) {
@@ -103,6 +126,7 @@ export function SplitWorkspace() {
       return
     }
     clearParts()
+    resetSearch()
     setReadError('')
     setSize(null)
     setAnalysis(null)
@@ -155,6 +179,7 @@ export function SplitWorkspace() {
   if (!file) previewStatus = '이미지를 한 장 선택하면 절단 위치가 표시됩니다.'
   else if (!size && !readError) previewStatus = '이미지를 읽는 중…'
   else if (analyzing) previewStatus = '여백을 찾는 중…'
+  else if (expandedRows) previewStatus = `${originalRows.length.toLocaleString()}조각 → ${rows.length.toLocaleString()}조각`
 
   return <div className="workbench-grid">
     <div className="upload-area">
@@ -162,6 +187,15 @@ export function SplitWorkspace() {
       {(notice || readError) && <p className="notice" role="alert">{notice || readError}</p>}
       <SplitPreview key={preview} name={file?.name} src={readError ? '' : preview} size={size} rows={rows}
         findWhitespace={findWhitespace} status={previewStatus}
+        searchControls={canExpand && <div className="split-search-controls">
+          <button type="button" className="cancel-button" disabled={busy} onClick={changeSearch}>
+            {expandedRows ? '원래대로' : '탐색 범위를 넓혀 다시 찾기'}
+          </button>
+          {expandedRows && <p className="setting-help">{expandedRows.some(row => row.cut === 'expanded')
+            ? '‘넓혀서 이동’한 조각을 누르면 해당 절단 위치가 확대됩니다.'
+            : '넓힌 범위에서도 추가 여백을 찾지 못했습니다.'}</p>}
+          {searchError && <p className="notice" role="alert">{searchError}</p>}
+        </div>}
         onLoad={image => setSize({ width: image.naturalWidth, height: image.naturalHeight })}
         onError={() => { setSize(null); setReadError(`‘${file?.name}’ 이미지가 손상됐거나 읽을 수 없습니다. 다른 파일을 선택해 주세요.`) }} />
     </div>
@@ -171,12 +205,14 @@ export function SplitWorkspace() {
       <fieldset className="tool-fields" disabled={busy}>
         <label>분할 방식<select value={spec.by} onChange={e => {
           clearParts()
+          resetSearch()
           setSpec(e.target.value === 'count' ? { by: 'count', value: 3 } : { by: 'height', value: 1000 })
         }}><option value="count">분할 개수 지정</option><option value="height">세로 높이 기준</option></select></label>
         <label>{spec.by === 'count' ? '분할 개수' : '조각 높이 (px)'}<input type="number" min="1" value={spec.value || ''}
-          onChange={e => { clearParts(); setSpec({ ...spec, value: Number(e.target.value) }) }} /></label>
+          onChange={e => { clearParts(); resetSearch(); setSpec({ ...spec, value: Number(e.target.value) }) }} /></label>
         <label className="split-toggle"><input type="checkbox" className="accent-brand" checked={findWhitespace} onChange={e => {
           clearParts()
+          resetSearch()
           setFindWhitespace(e.target.checked)
         }} /> 여백에서 자르기 (권장)</label>
       </fieldset>

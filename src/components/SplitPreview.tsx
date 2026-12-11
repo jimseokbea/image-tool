@@ -1,5 +1,5 @@
 import { ScanLine } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { SplitRow } from '../types/image'
 
 interface Props {
@@ -9,6 +9,7 @@ interface Props {
   rows: readonly SplitRow[]
   findWhitespace: boolean
   status: string
+  searchControls?: ReactNode
   onLoad: (image: HTMLImageElement) => void
   onError: () => void
 }
@@ -16,11 +17,12 @@ interface Props {
 function cutLabel(cut: SplitRow['cut'], findWhitespace: boolean) {
   if (cut === 'start') return '이미지 시작'
   if (cut === 'moved') return '여백으로 이동'
+  if (cut === 'expanded') return '넓혀서 이동'
   if (cut === 'whitespace') return '원래 위치에 여백'
   return findWhitespace ? '여백 못 찾음 · 원래 위치' : '고정 간격'
 }
 
-export function SplitPreview({ name, src, size, rows, findWhitespace, status, onLoad, onError }: Props) {
+export function SplitPreview({ name, src, size, rows, findWhitespace, status, searchControls, onLoad, onError }: Props) {
   const [selectedTop, setSelectedTop] = useState<number | null>(null)
   const detail = useRef<HTMLElement>(null)
   const selected = rows.find(row => row.top === selectedTop)
@@ -43,6 +45,7 @@ export function SplitPreview({ name, src, size, rows, findWhitespace, status, on
     {name && <p className="setting-help break-all">{name}{size && ` · 세로 ${size.height.toLocaleString()}px`}</p>}
     {canScrollOverview && <p className="setting-help">미리보기 안을 위아래로 스크롤해 절단선을 확인하세요.</p>}
     <p className="split-preview-status" role="status">{status || (rows.length > 0 ? `총 ${rows.length.toLocaleString()}조각` : '')}</p>
+    {searchControls}
     {src && <div className="split-overview-grid">
       <div className="split-overview-stage" tabIndex={canScrollOverview ? 0 : undefined}
         role={canScrollOverview ? 'region' : undefined} aria-label={canScrollOverview ? '스크롤할 수 있는 전체 미리보기' : undefined}>

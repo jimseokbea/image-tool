@@ -43,6 +43,41 @@ test('search radius is capped at 300 and height-based cuts never move downward',
   assert.ok(rows.slice(1).every(row => row.cut === 'fixed'))
 })
 
+test('explicit wider search labels distant cuts and recomputes the next height after each move', () => {
+  const height = 8000
+  const spec = { by: 'height', value: 2000 }
+  const flags = whitespace(height, [1600, 3200, 4800, 6400])
+  const original = splitRows(height, spec, flags)
+  assert.deepEqual(original.map(row => row.top), [0, 2000, 4000, 6000])
+  const expanded = splitRows(height, spec, flags, 'expanded')
+  assert.deepEqual(expanded.map(row => row.top), [0, 1600, 3200, 4800, 6400])
+  assert.deepEqual(expanded.map(row => row.cut), ['start', 'expanded', 'expanded', 'expanded', 'expanded'])
+  assert.ok(expanded.every(row => row.height <= spec.value))
+  assert.equal(expanded.reduce((total, row) => total + row.height, 0), height)
+})
+
+test('wider search keeps nearby cuts and stops at the 600px upward limit', () => {
+  const height = 12000
+  const spec = { by: 'height', value: 4000 }
+  const flags = whitespace(height, [3400, 3800, 7200, 11201])
+  const rows = splitRows(height, spec, flags, 'expanded')
+  assert.deepEqual(rows.map(row => row.top), [0, 3800, 7200, 11200])
+  assert.deepEqual(rows.map(row => row.cut), ['start', 'moved', 'expanded', 'fixed'])
+  const pastLimit = whitespace(height, [3399])
+  assert.deepEqual(splitRows(height, spec, pastLimit, 'expanded'), splitRows(height, spec, pastLimit))
+})
+
+test('wider search preserves count mode and the 1,000-piece height limit', () => {
+  const countSpec = { by: 'count', value: 4 }
+  const flags = whitespace(8000, [1600, 2400, 3600, 4400, 5600, 6400])
+  assert.deepEqual(splitRows(8000, countSpec, flags, 'expanded'), splitRows(8000, countSpec, flags))
+  const height = 2000000
+  const heightSpec = { by: 'height', value: 2000 }
+  const extraPiece = whitespace(height, [1600])
+  assert.equal(splitRows(height, heightSpec, extraPiece).length, 1000)
+  assert.throws(() => splitRows(height, heightSpec, extraPiece, 'expanded'), /1,000/)
+})
+
 test('a gap needs six complete rows and tiny pieces remain valid', () => {
   const flags = new Uint8Array(100)
   flags.fill(1, 46, 51)
