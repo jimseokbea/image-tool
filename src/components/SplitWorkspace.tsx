@@ -33,6 +33,7 @@ export function SplitWorkspace() {
   const [findWhitespace, setFindWhitespace] = useState(true)
   const [analysis, setAnalysis] = useState<AnalysisState | null>(null)
   const [expandedRows, setExpandedRows] = useState<SplitRow[] | null>(null)
+  const [searchMisses, setSearchMisses] = useState<number | null>(null)
   const [searchError, setSearchError] = useState('')
   const [format, setFormat] = useState<ExportFormat>('jpeg')
   const [, setDownloadUrl] = useBlobUrl()
@@ -92,16 +93,23 @@ export function SplitWorkspace() {
 
   function resetSearch() {
     setExpandedRows(null)
+    setSearchMisses(null)
     setSearchError('')
   }
 
   function changeSearch() {
     if (busy || !canExpand || !size || !analysis || !('result' in analysis)) return
     setSearchError('')
+    setSearchMisses(null)
     try {
       const next = expandedRows ? null : splitRows(size.height, spec, analysis.result.whitespaceRows, 'expanded')
       const nextRows = next ?? originalRows
-      if (nextRows.length !== rows.length || nextRows.some((row, index) => row.top !== rows[index].top)) clearParts()
+      const geometryChanged = nextRows.length !== rows.length || nextRows.some((row, index) => row.top !== rows[index].top)
+      if (next && !geometryChanged) {
+        setSearchMisses(next.filter(row => row.cut === 'fixed').length)
+        return
+      }
+      if (geometryChanged) clearParts()
       setExpandedRows(next)
     } catch (error) {
       const reason = error instanceof Error ? error.message : '여백을 다시 찾을 수 없습니다.'
@@ -194,6 +202,9 @@ export function SplitWorkspace() {
           {expandedRows && <p className="setting-help">{expandedRows.some(row => row.cut === 'expanded')
             ? '‘넓혀서 이동’한 조각을 누르면 해당 절단 위치가 확대됩니다.'
             : '넓힌 범위에서도 추가 여백을 찾지 못했습니다.'}</p>}
+          {searchMisses !== null && <p className="setting-help" role="status">
+            범위를 넓혀도 여백을 찾지 못했어요({searchMisses.toLocaleString()}곳)
+          </p>}
           {searchError && <p className="notice" role="alert">{searchError}</p>}
         </div>}
         onLoad={image => setSize({ width: image.naturalWidth, height: image.naturalHeight })}
