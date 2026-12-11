@@ -1,8 +1,16 @@
-import type { FaqEntry, ToolPage, ToolPageId } from '../types/site.ts'
+import type { FaqEntry, SitePage, ToolPage, ToolPageId } from '../types/site.ts'
 
 export const defaultSiteOrigin = 'https://image-tool.vngn3373.workers.dev'
 export const shareImage = '/og-image.jpg?v=3'
 export const shareImageAlt = 'Framekit 일괄 압축·변환, 일괄 리사이즈, 상세페이지 자르기'
+
+export const notFoundPage: SitePage = {
+  path: '/404',
+  title: '페이지를 찾을 수 없습니다 | Framekit',
+  heading: '페이지를 찾을 수 없습니다',
+  description: '주소를 확인하거나 Framekit의 이미지 도구로 이동하세요.',
+  intro: '주소를 확인하거나 아래에서 사용할 이미지 도구를 선택하세요.',
+}
 
 const localProcessing: FaqEntry = {
   question: '올린 사진은 서버에 저장되나요?',

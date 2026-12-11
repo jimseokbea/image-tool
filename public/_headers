@@ -10,6 +10,24 @@
 /index.html
   Cache-Control: no-cache
 
+/resize
+  Cache-Control: no-cache
+
+/resize.html
+  Cache-Control: no-cache
+
+/split
+  Cache-Control: no-cache
+
+/split.html
+  Cache-Control: no-cache
+
+/404
+  Cache-Control: no-cache
+
+/404.html
+  Cache-Control: no-cache
+
 /assets/*
   Cache-Control: public, max-age=31536000, immutable
 

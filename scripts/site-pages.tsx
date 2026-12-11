@@ -3,8 +3,8 @@ import type { Plugin } from 'vite'
 import { Header } from '../src/components/Header.tsx'
 import { FaqSection } from '../src/components/FaqSection.tsx'
 import { ToolNavigation } from '../src/components/ToolNavigation.tsx'
-import { defaultSiteOrigin, faqStructuredData, shareImage, shareImageAlt, toolPageForPath, toolPages } from '../src/site/pages.ts'
-import type { ToolPage } from '../src/types/site.ts'
+import { defaultSiteOrigin, faqStructuredData, notFoundPage, shareImage, shareImageAlt, toolPageForPath, toolPages } from '../src/site/pages.ts'
+import type { SitePage, ToolPage } from '../src/types/site.ts'
 
 const pages = Object.values(toolPages)
 
@@ -21,13 +21,17 @@ function structuredData(value: unknown) {
   return { __html: JSON.stringify(value).replace(/</g, '\\u003c') }
 }
 
-function renderTool(html: string, page: ToolPage, origin: string) {
+function renderPage(html: string, page: SitePage | ToolPage, origin: string) {
+  const tool = 'id' in page ? page : undefined
+  const notFound = page === notFoundPage
   const address = new URL(page.path, origin).href
   const head = renderToStaticMarkup(<>
     <title>{page.title}</title>
     <meta name="description" content={page.description} />
-    <link rel="canonical" href={address} />
-    <meta property="og:url" content={address} />
+    {notFound ? <meta name="robots" content="noindex" /> : <>
+      <link rel="canonical" href={address} />
+      <meta property="og:url" content={address} />
+    </>}
     <meta property="og:title" content={page.title} />
     <meta property="og:description" content={page.description} />
     <meta property="og:image" content={new URL(shareImage, origin).href} />
@@ -35,7 +39,7 @@ function renderTool(html: string, page: ToolPage, origin: string) {
     <meta name="twitter:title" content={page.title} />
     <meta name="twitter:description" content={page.description} />
     <meta name="twitter:image" content={new URL(shareImage, origin).href} />
-    <script type="application/ld+json" id="app-data" dangerouslySetInnerHTML={structuredData({
+    {tool && <script type="application/ld+json" id="app-data" dangerouslySetInnerHTML={structuredData({
       '@context': 'https://schema.org',
       '@type': 'WebApplication',
       name: page.heading,
@@ -45,22 +49,26 @@ function renderTool(html: string, page: ToolPage, origin: string) {
       operatingSystem: 'Web',
       inLanguage: 'ko',
       offers: { '@type': 'Offer', price: '0', priceCurrency: 'KRW' },
-    })} />
-    <script type="application/ld+json" id="faq-data" dangerouslySetInnerHTML={structuredData(faqStructuredData(page.faq))} />
+    })} />}
+    {tool && <script type="application/ld+json" id="faq-data" dangerouslySetInnerHTML={structuredData(faqStructuredData(tool.faq))} />}
   </>)
   const content = renderToStaticMarkup(<>
     <Header />
     <main className="workbench">
       <div className="page-intro"><h1>{page.heading}</h1><p>{page.intro}</p></div>
-      <ToolNavigation current={page.id} />
-      <noscript>이미지를 처리하려면 브라우저에서 자바스크립트를 켜 주세요.</noscript>
-      <FaqSection faq={page.faq} />
+      <ToolNavigation current={tool?.id} />
+      {tool && <>
+        <noscript>이미지를 처리하려면 브라우저에서 자바스크립트를 켜 주세요.</noscript>
+        <FaqSection faq={tool.faq} />
+      </>}
     </main>
   </>)
   if (!html.includes('<!-- framekit-head -->') || !html.includes('<!-- framekit-root -->')) {
     throw new Error('Missing Framekit HTML template slots')
   }
-  return html.replace('<!-- framekit-head -->', () => head).replace('<!-- framekit-root -->', () => content)
+  return html.replace('<!-- framekit-head -->', () => head)
+    .replace('<div id="root">', tool ? '<div id="root" data-tool>' : '<div id="root">')
+    .replace('<!-- framekit-root -->', () => content)
 }
 
 const crawlerNames = ['Googlebot', 'Yeti', 'GPTBot', 'PerplexityBot', 'ClaudeBot', 'Google-Extended', '*']
@@ -91,7 +99,7 @@ export function sitePages(): Plugin {
       handler(html, context) {
         if (!context.server) return html
         const path = new URL(context.originalUrl ?? '/', origin).pathname
-        return renderTool(html, toolPageForPath(path) ?? toolPages.compress, origin)
+        return renderPage(html, toolPageForPath(path) ?? notFoundPage, origin)
       },
     },
     generateBundle: {
@@ -102,11 +110,12 @@ export function sitePages(): Plugin {
           this.error('Expected the compiled index.html template')
         }
         const template = entry.source
-        entry.source = renderTool(template, toolPages.compress, origin)
+        entry.source = renderPage(template, toolPages.compress, origin)
         for (const page of pages) {
           if (page.path === '/') continue
-          this.emitFile({ type: 'asset', fileName: `${page.path.slice(1)}.html`, source: renderTool(template, page, origin) })
+          this.emitFile({ type: 'asset', fileName: `${page.path.slice(1)}.html`, source: renderPage(template, page, origin) })
         }
+        this.emitFile({ type: 'asset', fileName: '404.html', source: renderPage(template, notFoundPage, origin) })
         this.emitFile({ type: 'asset', fileName: 'robots.txt', source: robots() })
         this.emitFile({ type: 'asset', fileName: 'sitemap.xml', source: sitemap() })
       },
