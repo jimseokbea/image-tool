@@ -1,5 +1,6 @@
 import { MAX_IMAGE_DIMENSION, MAX_IMAGE_PIXELS, type ImageOptions } from '../types/image'
 import { scaledSize, type DrawingContext } from './imageCodec'
+import { ImageProcessingError } from './imageFailure'
 
 export function isValidResizeLength(pixels: number) {
   return Number.isSafeInteger(pixels) && pixels >= 1 && pixels <= MAX_IMAGE_DIMENSION
@@ -17,7 +18,7 @@ export function resizeLayout(sw: number, sh: number, options: ImageOptions) {
     width = spec.width
     height = spec.height
   } else {
-    if (!isValidResizeLength(spec.pixels)) throw new Error('1~32,767px 사이의 정수를 입력해 주세요.')
+    if (!isValidResizeLength(spec.pixels)) throw new ImageProcessingError('settings', '1~32,767px 사이의 정수를 입력해 주세요.')
     const vertical = spec.mode === 'height'
     const sourceLength = vertical ? sh : sw
     const target = spec.upscale ? spec.pixels : Math.min(spec.pixels, sourceLength)
@@ -25,7 +26,7 @@ export function resizeLayout(sw: number, sh: number, options: ImageOptions) {
     height = vertical ? target : Math.max(1, Math.round(sh * target / sw))
   }
   if (spec && (!isValidResizeLength(width) || !isValidResizeLength(height) || width * height > MAX_IMAGE_PIXELS)) {
-    throw new Error('결과 이미지가 너무 큽니다. 더 작은 규격을 선택해 주세요.')
+    throw new ImageProcessingError('settings', '결과 이미지가 너무 큽니다. 더 작은 규격을 선택해 주세요.')
   }
   const contain = spec?.mode === 'contain'
   const fit = Math.min(width / sw, height / sh)

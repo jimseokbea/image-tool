@@ -39,7 +39,7 @@ export function ImageList({ items, busy, zipping, onRemove, onReset, onDownload,
                 원본 {bytes(item.file.size)}{item.result && <> <i>→</i> 결과 {bytes(item.result.blob.size)} {savedSize(item)}</>}
               </span>
               {item.result && <span className="file-dimensions tabular-nums">{item.result.width} × {item.result.height}px</span>}
-              {item.error && <span className="file-error">{item.error}</span>}
+              {item.error && <span className="file-error">{item.error.message}</span>}
             </div>
             <span className={`status-chip status-${item.status}`}>
               {item.status === 'done' && <Check />}{item.status === 'processing' && <LoaderCircle />}{item.result?.keptOriginal ? '원본 유지 (이미 최적화됨)' : statusText[item.status]}

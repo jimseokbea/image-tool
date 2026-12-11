@@ -1,5 +1,6 @@
 import { compressImage } from './imageCompressor'
-import type { ImageOptions, ImageResult } from '../types/image'
+import { asImageFailure } from './imageFailure'
+import type { ImageFailure, ImageOptions, ImageResult } from '../types/image'
 import type { WorkerReply, WorkerRequest } from './workerProtocol'
 
 type Job = { id: string; file: File }
@@ -8,7 +9,7 @@ interface Controls {
   disposeSignal: AbortSignal
   onStart(id: string): void
   onSuccess(id: string, result: ImageResult): void
-  onFailure(id: string, message: string): void
+  onFailure(id: string, failure: ImageFailure): void
 }
 
 export async function processBatch(jobs: readonly Job[], options: ImageOptions, controls: Controls) {
@@ -76,7 +77,7 @@ export async function processBatch(jobs: readonly Job[], options: ImageOptions, 
         const reply = await receive({ file: job.file, options })
         if (disposeSignal.aborted) break
         if (reply.type === 'done') controls.onSuccess(job.id, reply.result)
-        else if (reply.type === 'error') controls.onFailure(job.id, reply.message)
+        else if (reply.type === 'error') controls.onFailure(job.id, reply.failure)
         else {
           retries.push(job)
           switchToFallback('이미지 워커가 변환을 계속할 수 없습니다.')
@@ -103,7 +104,7 @@ export async function processBatch(jobs: readonly Job[], options: ImageOptions, 
     try {
       result = await compressImage(job.file, options)
     } catch (error) {
-      if (!disposeSignal.aborted) controls.onFailure(job.id, error instanceof Error ? error.message : '이미지를 읽을 수 없습니다.')
+      if (!disposeSignal.aborted) controls.onFailure(job.id, asImageFailure(error))
       continue
     }
     if (!disposeSignal.aborted) controls.onSuccess(job.id, result)

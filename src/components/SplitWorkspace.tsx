@@ -7,6 +7,7 @@ import { analyzeSplit } from '../engines/splitAnalysis'
 import { splitImage } from '../engines/splitEngine'
 import { splitRows } from '../engines/splitLayout'
 import { createImageArchive } from '../engines/imageArchive'
+import { inputFormat } from '../engines/imageCompressor'
 import type { ExportFormat, SplitAnalysis, SplitRow, SplitSpec } from '../types/image'
 
 type AnalysisState = { result: SplitAnalysis } | { error: string }
@@ -31,13 +32,15 @@ export function SplitWorkspace() {
   const [analysis, setAnalysis] = useState<AnalysisState | null>(null)
   const [format, setFormat] = useState<ExportFormat>('jpeg')
   const [download, setArchive] = useBlobUrl()
+  const [checking, setChecking] = useState(false)
   const [done, setDone] = useState<number | null>(null)
   const [notice, setNotice] = useState('')
   const [readError, setReadError] = useState('')
   const [preview, setPreview] = useBlobUrl()
   const run = useRef<AbortController | null>(null)
-  useEffect(() => () => run.current?.abort(), [])
-  const busy = done !== null
+  const selection = useRef(0)
+  useEffect(() => () => { run.current?.abort(); selection.current++ }, [])
+  const busy = done !== null || checking
   const analyzing = Boolean(file && size && findWhitespace && !analysis)
 
   useEffect(() => {
@@ -71,9 +74,20 @@ export function SplitWorkspace() {
     }
   }, [size, findWhitespace, analysis, spec, analyzing])
 
-  function choose(files: File[]) {
-    if (files.length !== 1 || !/\.(png|jpe?g|webp)$/i.test(files[0].name) && !['image/png', 'image/jpeg', 'image/webp'].includes(files[0].type)) {
+  async function choose(files: File[]) {
+    if (busy) return
+    if (files.length !== 1) {
       setNotice('JPG, PNG, WebP 이미지 한 장을 선택해 주세요.')
+      return
+    }
+    const ticket = ++selection.current
+    const next = files[0]
+    setChecking(true)
+    const format = await inputFormat(next)
+    if (ticket !== selection.current) return
+    setChecking(false)
+    if (!format) {
+      setNotice(`‘${next.name}’은 지원하지 않는 파일 형식입니다 (JPG, PNG, WebP만 가능).`)
       return
     }
     setArchive(null)
@@ -81,12 +95,12 @@ export function SplitWorkspace() {
     setReadError('')
     setSize(null)
     setAnalysis(null)
-    setPreview(files[0])
-    setFile(files[0])
+    setPreview(next)
+    setFile(next)
   }
 
   async function cut() {
-    if (!file || !rows.length || run.current) return
+    if (!file || !rows.length || busy || run.current) return
     const controller = new AbortController()
     run.current = controller
     setDone(0)
@@ -114,12 +128,12 @@ export function SplitWorkspace() {
 
   return <div className="workbench-grid">
     <div className="upload-area">
-      <Dropzone single busy={busy} adding={false} onFiles={choose} />
+      <Dropzone single busy={busy} adding={checking} onFiles={choose} />
       {(notice || readError) && <p className="notice" role="alert">{notice || readError}</p>}
       <SplitPreview key={preview} name={file?.name} src={readError ? '' : preview} size={size} rows={rows}
         findWhitespace={findWhitespace} status={previewStatus}
         onLoad={image => setSize({ width: image.naturalWidth, height: image.naturalHeight })}
-        onError={() => { setSize(null); setReadError('이미지를 읽을 수 없습니다. 다른 파일을 선택해 주세요.') }} />
+        onError={() => { setSize(null); setReadError(`‘${file?.name}’ 이미지가 손상됐거나 읽을 수 없습니다. 다른 파일을 선택해 주세요.`) }} />
     </div>
     <aside className="panel settings-panel split-settings" aria-label="자르기 설정">
       <div className="panel-heading"><span className="heading-icon"><SlidersHorizontal aria-hidden="true" /></span><h2>자르기 설정</h2></div>
@@ -139,9 +153,9 @@ export function SplitWorkspace() {
       <FormatOptions format={format} disabled={busy} onChange={next => { setArchive(null); setFormat(next) }} />
       {invalid && <p className="notice" role="alert">{invalid}</p>}
       <button type="button" className="convert-button" disabled={!rows.length || busy} onClick={() => void cut()}>
-        {busy ? <><LoaderCircle className="animate-spin" aria-hidden="true" /> 처리 중…</> : <><Scissors aria-hidden="true" /> 자르기 시작</>}
+        {done !== null ? <><LoaderCircle className="animate-spin" aria-hidden="true" /> 처리 중…</> : <><Scissors aria-hidden="true" /> 자르기 시작</>}
       </button>
-      {busy && <p className="setting-help" role="status">
+      {done !== null && <p className="setting-help" role="status">
         {done === rows.length ? 'ZIP 파일 만드는 중…' : `${done} / ${rows.length}장 자르는 중…`}
       </p>}
       {download && <a className="zip-button" href={download} download={(file?.name.replace(/\.[^.]+$/, '') || '상세페이지') + '.zip'}>전체 ZIP 다운로드 · {rows.length}장</a>}

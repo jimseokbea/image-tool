@@ -2,6 +2,7 @@ import type { ExportFormat, ImageOptions, ImageResult } from '../types/image'
 import { encodePixels, finishResult, hasValidOptions, MIME_BY_FORMAT } from './imageCodec'
 
 import { resizeLayout, renderResize } from './resizeEngine'
+import { imageDecodeFailure, ImageProcessingError } from './imageFailure'
 
 function formatFromHeader(bytes: Uint8Array): ExportFormat | undefined {
   const isJpeg = bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff
@@ -43,17 +44,13 @@ export async function inputFormat(file: File): Promise<ExportFormat | undefined>
   }
 }
 
-export async function validateInputFile(file: File): Promise<boolean> {
-  return !!(await inputFormat(file))
-}
-
 export async function loadImage(file: File): Promise<{ image: CanvasImageSource; width: number; height: number; draw: (context: CanvasRenderingContext2D, width: number, height: number) => void; dispose: () => void }> {
   if (typeof createImageBitmap === 'function') {
     let bitmap: ImageBitmap
     try {
       bitmap = await createImageBitmap(file)
-    } catch {
-      throw new Error('이미지 파일을 읽을 수 없습니다.')
+    } catch (error) {
+      throw imageDecodeFailure(error)
     }
     return {
       image: bitmap,
@@ -73,7 +70,7 @@ export async function loadImage(file: File): Promise<{ image: CanvasImageSource;
   try {
     await new Promise<void>((resolve, reject) => {
       image.onload = () => resolve()
-      image.onerror = () => reject(new Error('이미지 파일을 읽을 수 없습니다.'))
+      image.onerror = () => reject(imageDecodeFailure(undefined))
       image.src = url
     })
     return {
@@ -101,10 +98,10 @@ export function canvasToBlob(canvas: HTMLCanvasElement, mimeType: string, qualit
 export async function compressImage(file: File, options: ImageOptions): Promise<ImageResult> {
   const originalFormat = await inputFormat(file)
   if (!originalFormat) {
-    throw new Error('JPEG, PNG, WebP 파일만 변환할 수 있습니다.')
+    throw new ImageProcessingError('file', 'JPEG, PNG, WebP 파일만 변환할 수 있습니다.')
   }
   if (!hasValidOptions(options)) {
-    throw new Error('변환 옵션이 올바르지 않습니다.')
+    throw new ImageProcessingError('settings', '변환 옵션이 올바르지 않습니다.')
   }
   if (typeof document === 'undefined') {
     throw new Error('브라우저 환경에서만 이미지를 변환할 수 있습니다.')
@@ -112,7 +109,7 @@ export async function compressImage(file: File, options: ImageOptions): Promise<
 
   const source = await loadImage(file)
   try {
-    if (!source.width || !source.height) throw new Error('이미지 크기를 확인할 수 없습니다.')
+    if (!source.width || !source.height) throw new ImageProcessingError('file', '이미지 크기를 확인할 수 없습니다.')
 
     const layout = resizeLayout(source.width, source.height, options)
     const { width, height } = layout
@@ -128,7 +125,7 @@ export async function compressImage(file: File, options: ImageOptions): Promise<
       const mimeType = MIME_BY_FORMAT[options.format]
       const blob = await encodePixels(context, options, () => canvasToBlob(canvas, mimeType, options.quality / 100))
       if (blob.type !== mimeType) {
-        throw new Error(`${options.format.toUpperCase()} 형식은 이 브라우저에서 지원하지 않습니다.`)
+        throw new ImageProcessingError('settings', `${options.format.toUpperCase()} 형식은 이 브라우저에서 지원하지 않습니다.`)
       }
 
       return finishResult(file, originalFormat, options, blob, width, height, width !== source.width || height !== source.height || layout.contain)

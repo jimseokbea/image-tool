@@ -43,13 +43,18 @@ export interface ImageResult {
   filename: string
 }
 
+export interface ImageFailure {
+  kind: 'file' | 'settings' | 'temporary'
+  message: string
+}
+
 export interface ImageItem {
   id: string
   file: File
   previewUrl?: string
   status: 'ready' | 'processing' | 'done' | 'error'
   result?: ImageResult
-  error?: string
+  error?: ImageFailure
 }
 
 export interface BatchProgressState {

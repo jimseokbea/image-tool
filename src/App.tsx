@@ -8,7 +8,8 @@ import { Dropzone } from './components/Dropzone'
 import { BatchProgress } from './components/BatchProgress'
 import { ImageList } from './components/ImageList'
 import { SettingsPanel } from './components/SettingsPanel'
-import { createThumbnail, validateInputFile } from './engines/imageCompressor'
+import { createThumbnail, inputFormat } from './engines/imageCompressor'
+import { asImageFailure } from './engines/imageFailure'
 import { processBatch } from './engines/batchProcessor'
 import { createImageArchive } from './engines/imageArchive'
 import { isValidResizeLength } from './engines/resizeEngine'
@@ -42,6 +43,7 @@ export default function App() {
   const [addedCount, setAddedCount] = useState(0)
   const [reconvert, setReconvert] = useState(false)
   const [notice, setNotice] = useState('')
+  const [importNotice, setImportNotice] = useState('')
   const [announcement, setAnnouncement] = useState('')
   const active = useRef(false)
   const nextFileId = useRef(1)
@@ -54,8 +56,9 @@ export default function App() {
   const resizePreset = resizePresets.find(({ id }) => id === resizeSelection.presetId) ?? defaultResizePreset
   const validResize = editorMode !== 'resize' || resizePreset.mode !== 'custom' || isValidResizeLength(resizeSelection.pixels)
   const busy = operation !== null
-  const resuming = progress?.phase === 'cancelled'
-  const pending = items.filter((item) => resuming ? item.status === 'ready' : item.status !== 'done')
+  const resuming = progress?.phase === 'cancelled' && items.some(item => item.status === 'ready')
+  const pending = items.filter(item =>
+    item.status === 'ready' || (!resuming && item.status === 'error' && item.error?.kind === 'temporary'))
   const retryErrors = pending.length > 0 && pending.every((item) => item.status === 'error')
   let actionLabel = '변환 시작'
   if (resuming) actionLabel = '남은 파일 변환'
@@ -123,6 +126,7 @@ export default function App() {
   async function addFiles(files: File[], nextBatch = false) {
     if (!files.length || !begin('adding')) return
     setAddedCount(0)
+    setImportNotice('')
     setImportProgress({ checked: 0, total: files.length })
     if (!nextBatch) setProgress(null)
     const newItems: ImageItem[] = []
@@ -130,37 +134,37 @@ export default function App() {
     const skipped: string[] = []
     try {
       for (const [index, file] of files.entries()) {
-        const valid = await validateInputFile(file)
+        const format = await inputFormat(file)
         if (!mounted.current) return
-        // Keep damaged files with a supported extension in the batch for a per-file error.
-        if (valid || /\.(jpe?g|png|webp)$/i.test(file.name)) {
+        let thumbnail: Blob | undefined
+        let reason = format ? '' : '지원하지 않는 파일 형식입니다 (JPG, PNG, WebP만 가능).'
+        if (format) {
+          try {
+            thumbnail = await createThumbnail(file)
+          } catch (error) {
+            const failure = asImageFailure(error)
+            if (failure.kind === 'file') reason = failure.message
+          }
+          if (!mounted.current) return
+        }
+        if (reason) skipped.push(`‘${file.name}’ — ${reason}`)
+        else {
           const id = String(nextFileId.current++)
-          let previewUrl: string | undefined
           if (nextBatch && added === 0) {
             for (const key of ownedUrls.current.keys()) releaseUrl(key)
             setItems([])
             setProgress(null)
             setReconvert(false)
           }
-          if (valid) {
-            // Conversion reports decode errors. A failed thumbnail can use the list placeholder.
-            const thumbnail = await createThumbnail(file).catch(() => undefined)
-            if (!mounted.current) return
-            if (thumbnail) previewUrl = urlFor('preview:' + id, thumbnail)
-          }
+          const previewUrl = thumbnail ? urlFor('preview:' + id, thumbnail) : undefined
           const item: ImageItem = { id, file, previewUrl, status: 'ready' }
           if (nextBatch) newItems.push(item)
           setItems((previous) => [...previous, item])
           added++
-        } else {
-          skipped.push(file.name)
         }
         setImportProgress({ checked: index + 1, total: files.length })
       }
-      if (skipped.length) {
-        const more = skipped.length > 1 ? ` 외 ${skipped.length - 1}개` : ''
-        setNotice(`지원하지 않는 파일 형식입니다 (JPG, PNG, WebP만 가능). ‘${skipped[0]}’${more}`)
-      }
+      if (skipped.length) setImportNotice(skipped.join('\n'))
       setAddedCount(added)
       if (added > 0) setAnnouncement(`${added}장 추가됨`)
     } catch {
@@ -179,7 +183,7 @@ export default function App() {
     releaseUrl('zip')
     for (const item of items) releaseUrl('result:' + item.id)
     setItems((previous) => previous.map((item) => (
-      item.status === 'ready' ? item : { ...item, status: 'ready', error: undefined, result: undefined }
+      item.status === 'ready' || item.error?.kind === 'file' ? item : { ...item, status: 'ready', error: undefined, result: undefined }
     )))
     setAnnouncement('')
   }
@@ -234,6 +238,7 @@ export default function App() {
     setItems([])
     setAddedCount(0)
     setNotice('')
+    setImportNotice('')
     setAnnouncement('파일 목록을 비웠습니다.')
     setProgress(null)
     setReconvert(false)
@@ -269,8 +274,8 @@ export default function App() {
           recordProgress()
           if (single) downloadUrl(urlFor('result:' + id, result.blob), result.filename)
         },
-        onFailure: (id, message) => {
-          updateItem(id, { status: 'error', error: message })
+        onFailure: (id, failure) => {
+          updateItem(id, { status: 'error', error: failure })
           failed++
           recordProgress()
         },
@@ -349,7 +354,9 @@ export default function App() {
                 void addFiles(files, true)
               }} />
             {operation === 'adding' && <p className="import-progress tabular-nums">미리보기 준비 중 · {importProgress.checked} / {importProgress.total}장</p>}
-            {notice && <div className="notice" role="alert"><CircleAlert size={17} aria-hidden="true" />{notice}</div>}
+            {(importNotice || notice) && <div className="notice" role="alert"><CircleAlert size={17} aria-hidden="true" />
+              <span className="notice-details">{[importNotice, notice].filter(Boolean).join('\n')}</span>
+            </div>}
           </div>
           <SettingsPanel options={options} recommendedFormat={mode === 'resize' ? resizePreset.defaultFormat : 'webp'}
             onChange={changeOptions} onConvert={() => convertItems(pending, resuming ? progress : null, items.length === 1)} busy={busy}
