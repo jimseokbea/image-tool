@@ -1,4 +1,4 @@
-import { LoaderCircle, Scissors, SlidersHorizontal } from 'lucide-react'
+import { Archive, LoaderCircle, Scissors, SlidersHorizontal } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Dropzone } from './Dropzone'
 import { FormatOptions } from './FormatOptions'
@@ -7,8 +7,9 @@ import { analyzeSplit } from '../engines/splitAnalysis'
 import { splitImage } from '../engines/splitEngine'
 import { splitRows } from '../engines/splitLayout'
 import { createImageArchive } from '../engines/imageArchive'
+import { downloadUrl } from '../engines/download'
 import { inputFormat } from '../engines/imageCompressor'
-import type { ExportFormat, SplitAnalysis, SplitRow, SplitSpec } from '../types/image'
+import type { ExportFormat, ImageResult, SplitAnalysis, SplitRow, SplitSpec } from '../types/image'
 
 type AnalysisState = { result: SplitAnalysis } | { error: string }
 
@@ -20,6 +21,7 @@ function useBlobUrl() {
     if (current.current) URL.revokeObjectURL(current.current)
     current.current = blob ? URL.createObjectURL(blob) : ''
     setUrl(current.current)
+    return current.current
   }
   return [url, replace] as const
 }
@@ -31,7 +33,10 @@ export function SplitWorkspace() {
   const [findWhitespace, setFindWhitespace] = useState(true)
   const [analysis, setAnalysis] = useState<AnalysisState | null>(null)
   const [format, setFormat] = useState<ExportFormat>('jpeg')
-  const [download, setArchive] = useBlobUrl()
+  const [, setDownloadUrl] = useBlobUrl()
+  const [parts, setParts] = useState<ImageResult[]>([])
+  const [zipFailed, setZipFailed] = useState(false)
+  const [zipping, setZipping] = useState(false)
   const [checking, setChecking] = useState(false)
   const [done, setDone] = useState<number | null>(null)
   const [notice, setNotice] = useState('')
@@ -40,7 +45,7 @@ export function SplitWorkspace() {
   const run = useRef<AbortController | null>(null)
   const selection = useRef(0)
   useEffect(() => () => { run.current?.abort(); selection.current++ }, [])
-  const busy = done !== null || checking
+  const busy = done !== null || zipping || checking
   const analyzing = Boolean(file && size && findWhitespace && !analysis)
 
   useEffect(() => {
@@ -74,6 +79,13 @@ export function SplitWorkspace() {
     }
   }, [size, findWhitespace, analysis, spec, analyzing])
 
+  function clearParts() {
+    setDownloadUrl(null)
+    setParts([])
+    setZipFailed(false)
+    setNotice('')
+  }
+
   async function choose(files: File[]) {
     if (busy) return
     if (files.length !== 1) {
@@ -90,8 +102,7 @@ export function SplitWorkspace() {
       setNotice(`‘${next.name}’은 지원하지 않는 파일 형식입니다 (JPG, PNG, WebP만 가능).`)
       return
     }
-    setArchive(null)
-    setNotice('')
+    clearParts()
     setReadError('')
     setSize(null)
     setAnalysis(null)
@@ -104,20 +115,39 @@ export function SplitWorkspace() {
     const controller = new AbortController()
     run.current = controller
     setDone(0)
-    setNotice('')
-    setArchive(null)
+    clearParts()
     try {
-      const parts = await splitImage(file, rows, format, controller.signal, count => {
+      const result = await splitImage(file, rows, format, controller.signal, count => {
         if (!controller.signal.aborted) setDone(count)
       })
-      controller.signal.throwIfAborted()
-      const zip = await createImageArchive(parts)
-      if (!controller.signal.aborted) setArchive(zip)
+      if (!controller.signal.aborted) setParts(result)
     } catch (error) {
       if (!controller.signal.aborted) setNotice(error instanceof Error ? error.message : '파일을 자를 수 없습니다.')
     } finally {
       run.current = null
       if (!controller.signal.aborted) setDone(null)
+    }
+  }
+
+  async function saveZip() {
+    if (!file || !parts.length || busy || run.current) return
+    const controller = new AbortController()
+    run.current = controller
+    setZipping(true)
+    setNotice('')
+    setZipFailed(false)
+    const name = (file.name.replace(/\.[^.]+$/, '') || '상세페이지') + '.zip'
+    try {
+      const zip = await createImageArchive(parts)
+      if (!controller.signal.aborted) downloadUrl(setDownloadUrl(zip), name)
+    } catch {
+      if (!controller.signal.aborted) {
+        setZipFailed(true)
+        setNotice('ZIP 파일을 만들 수 없습니다. 개별 다운로드를 이용해 주세요.')
+      }
+    } finally {
+      run.current = null
+      if (!controller.signal.aborted) setZipping(false)
     }
   }
 
@@ -140,25 +170,30 @@ export function SplitWorkspace() {
       <div className="panel-divider" />
       <fieldset className="tool-fields" disabled={busy}>
         <label>분할 방식<select value={spec.by} onChange={e => {
-          setArchive(null)
+          clearParts()
           setSpec(e.target.value === 'count' ? { by: 'count', value: 3 } : { by: 'height', value: 1000 })
         }}><option value="count">분할 개수 지정</option><option value="height">세로 높이 기준</option></select></label>
         <label>{spec.by === 'count' ? '분할 개수' : '조각 높이 (px)'}<input type="number" min="1" value={spec.value || ''}
-          onChange={e => { setArchive(null); setSpec({ ...spec, value: Number(e.target.value) }) }} /></label>
+          onChange={e => { clearParts(); setSpec({ ...spec, value: Number(e.target.value) }) }} /></label>
         <label className="split-toggle"><input type="checkbox" className="accent-brand" checked={findWhitespace} onChange={e => {
-          setArchive(null)
+          clearParts()
           setFindWhitespace(e.target.checked)
         }} /> 여백에서 자르기 (권장)</label>
       </fieldset>
-      <FormatOptions format={format} disabled={busy} onChange={next => { setArchive(null); setFormat(next) }} />
+      <FormatOptions format={format} disabled={busy} onChange={next => { if (next !== format) { clearParts(); setFormat(next) } }} />
       {invalid && <p className="notice" role="alert">{invalid}</p>}
       <button type="button" className="convert-button" disabled={!rows.length || busy} onClick={() => void cut()}>
         {done !== null ? <><LoaderCircle className="animate-spin" aria-hidden="true" /> 처리 중…</> : <><Scissors aria-hidden="true" /> 자르기 시작</>}
       </button>
-      {done !== null && <p className="setting-help" role="status">
-        {done === rows.length ? 'ZIP 파일 만드는 중…' : `${done} / ${rows.length}장 자르는 중…`}
-      </p>}
-      {download && <a className="zip-button" href={download} download={(file?.name.replace(/\.[^.]+$/, '') || '상세페이지') + '.zip'}>전체 ZIP 다운로드 · {rows.length}장</a>}
+      {done !== null && <p className="setting-help" role="status">{done} / {rows.length}장 자르는 중…</p>}
+      {parts.length > 0 && <button type="button" className="zip-button" disabled={busy} onClick={() => void saveZip()}>
+        {zipping ? <LoaderCircle className="animate-spin" aria-hidden="true" /> : <Archive aria-hidden="true" />}
+        {zipping ? 'ZIP 파일 생성 중…' : `전체 ZIP 다운로드 · ${parts.length}장`}
+      </button>}
+      {zipFailed && <ol className="split-piece-list" aria-label="개별 다운로드">
+        {parts.map(part => <li key={part.filename}><button type="button" className="split-piece" disabled={busy}
+          onClick={() => downloadUrl(setDownloadUrl(part.blob), part.filename)}>{part.filename} 다운로드</button></li>)}
+      </ol>}
     </aside>
   </div>
 }

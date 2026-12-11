@@ -1,9 +1,9 @@
-import JSZip from 'jszip'
 import type { ImageResult } from '../types/image'
 
 const nameKey = (name: string) => name.normalize('NFC').toLowerCase()
 
-export function createImageArchive(results: ImageResult[]): Promise<Blob> {
+export async function createImageArchive(results: ImageResult[]): Promise<Blob> {
+  const { default: JSZip } = await import('jszip')
   const zip = new JSZip()
   const names = results.map(({ filename }) => filename.replace(/[/\\]/g, '_'))
   const reserved = new Set(names.map(nameKey))

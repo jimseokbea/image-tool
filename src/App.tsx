@@ -12,6 +12,7 @@ import { createThumbnail, inputFormat } from './engines/imageCompressor'
 import { asImageFailure } from './engines/imageFailure'
 import { processBatch } from './engines/batchProcessor'
 import { createImageArchive } from './engines/imageArchive'
+import { downloadUrl } from './engines/download'
 import { isValidResizeLength } from './engines/resizeEngine'
 import { createResizeSelection, defaultResizePreset, resizePresets, resolveResize } from './engines/resizePresets'
 import type { BatchProgressState, ImageItem, ImageOptions, ImageResult, ResizePreset, ResizeSelection } from './types/image'
@@ -20,15 +21,6 @@ type Operation = 'adding' | 'converting' | 'zipping'
 type EditorMode = 'compress' | 'resize'
 
 const defaultImageOptions: ImageOptions = { format: 'webp', quality: 80, maxWidth: 0, keepOriginal: true }
-
-function downloadUrl(url: string, filename: string) {
-  const link = document.createElement('a')
-  link.href = url
-  link.download = filename
-  document.body.append(link)
-  link.click()
-  link.remove()
-}
 
 export default function App() {
   const [editorMode, setEditorMode] = useState<EditorMode>('compress')
