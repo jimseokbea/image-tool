@@ -16,6 +16,14 @@ export async function processBatch(jobs: readonly Job[], options: ImageOptions, 
   let fallback = false
   const retries: Job[] = []
   const { signal, disposeSignal } = controls
+  function switchToFallback(reason: string, detail?: unknown) {
+    if (fallback || disposeSignal.aborted) return
+    fallback = true
+    const message = `[Framekit] 메인 스레드에서 변환을 계속합니다. ${reason}`
+    if (detail === undefined) console.warn(message)
+    else console.warn(message, detail)
+  }
+
   function take() {
     if (!signal.aborted && !disposeSignal.aborted && cursor < jobs.length) {
       const job = jobs[cursor++]
@@ -29,8 +37,8 @@ export async function processBatch(jobs: readonly Job[], options: ImageOptions, 
     let worker: Worker
     try {
       worker = new Worker(new URL('./imageWorker.ts', import.meta.url), { type: 'module' })
-    } catch {
-      fallback = true
+    } catch (error) {
+      switchToFallback('이미지 워커를 시작할 수 없습니다.', error)
       return
     }
     let wake: ((reply: WorkerReply) => void) | undefined
@@ -43,15 +51,25 @@ export async function processBatch(jobs: readonly Job[], options: ImageOptions, 
       return new Promise<WorkerReply>((resolve) => {
         wake = resolve
         worker.onmessage = (event: MessageEvent<WorkerReply>) => resolve(event.data)
-        worker.onerror = worker.onmessageerror = () => resolve({ type: 'unsupported' })
+        worker.onerror = (event) => {
+          switchToFallback('이미지 워커에서 실행 오류가 발생했습니다.', event.message || event.type)
+          resolve({ type: 'unsupported' })
+        }
+        worker.onmessageerror = () => {
+          switchToFallback('이미지 워커의 메시지를 읽을 수 없습니다.')
+          resolve({ type: 'unsupported' })
+        }
         if (request) {
           try { worker.postMessage(request) }
-          catch { resolve({ type: 'unsupported' }) }
+          catch (error) {
+            switchToFallback('이미지 워커로 작업을 보낼 수 없습니다.', error)
+            resolve({ type: 'unsupported' })
+          }
         }
       })
     }
     try {
-      if ((await receive()).type !== 'ready') fallback = true
+      if ((await receive()).type !== 'ready') switchToFallback('이미지 워커가 변환을 준비하지 못했습니다.')
       while (!fallback) {
         const job = take()
         if (!job) break
@@ -61,7 +79,7 @@ export async function processBatch(jobs: readonly Job[], options: ImageOptions, 
         else if (reply.type === 'error') controls.onFailure(job.id, reply.message)
         else {
           retries.push(job)
-          fallback = true
+          switchToFallback('이미지 워커가 변환을 계속할 수 없습니다.')
         }
       }
     } finally {
@@ -74,6 +92,8 @@ export async function processBatch(jobs: readonly Job[], options: ImageOptions, 
     // Palette quantization needs several RGBA buffers per photo.
     const limit = options.format === 'png' ? 1 : 3
     await Promise.all(Array.from({ length: Math.min(limit, jobs.length) }, lane))
+  } else if (jobs.length && !signal.aborted) {
+    switchToFallback('이 브라우저는 Worker 또는 OffscreenCanvas를 지원하지 않습니다.')
   }
   // Drain already-started retries even when a user has stopped the queue.
   while (!disposeSignal.aborted) {
