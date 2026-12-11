@@ -1,13 +1,11 @@
-// The initial HTML also serves these answers to readers without JavaScript.
-type Question = { name: string; acceptedAnswer: { text: string } }
-const questions: Question[] = JSON.parse(document.getElementById('faq-data')!.textContent!).mainEntity
+import type { FaqEntry } from '../types/site.ts'
 
-export function FaqSection() {
+export function FaqSection({ faq }: { faq: readonly FaqEntry[] }) {
   return (
     <section className="faq-section" aria-labelledby="faq-title">
       <h2 id="faq-title">자주 묻는 질문</h2>
-      {questions.map(({ name, acceptedAnswer }) => (
-        <details key={name}><summary>{name}</summary><p>{acceptedAnswer.text}</p></details>
+      {faq.map(({ question, answer }) => (
+        <details key={question}><summary>{question}</summary><p>{answer}</p></details>
       ))}
     </section>
   )

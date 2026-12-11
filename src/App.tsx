@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useRef, useState, type MouseEvent } from 'react'
 import { CircleAlert } from 'lucide-react'
 import { ResizeSettings } from './components/ResizeSettings'
 import { SplitWorkspace } from './components/SplitWorkspace'
 import { Header } from './components/Header'
 import { FaqSection } from './components/FaqSection'
+import { ToolNavigation } from './components/ToolNavigation'
 import { Dropzone } from './components/Dropzone'
 import { BatchProgress } from './components/BatchProgress'
 import { ImageList } from './components/ImageList'
@@ -16,6 +17,8 @@ import { downloadUrl } from './engines/download'
 import { isValidResizeLength } from './engines/resizeEngine'
 import { createResizeSelection, defaultResizePreset, resizePresets, resolveResize } from './engines/resizePresets'
 import type { BatchProgressState, ImageItem, ImageOptions, ImageResult, ResizePreset, ResizeSelection } from './types/image'
+import { faqStructuredData, toolPageForPath, toolPages } from './site/pages'
+import type { ToolPageId } from './types/site'
 
 type Operation = 'adding' | 'converting' | 'zipping'
 type EditorMode = 'compress' | 'resize'
@@ -23,8 +26,8 @@ type EditorMode = 'compress' | 'resize'
 const defaultImageOptions: ImageOptions = { format: 'webp', quality: 80, maxWidth: 0, keepOriginal: true }
 
 export default function App() {
-  const [editorMode, setEditorMode] = useState<EditorMode>('compress')
-  const [splitOpen, setSplitOpen] = useState(false)
+  const [editorMode, setEditorMode] = useState<EditorMode>(() => toolPageForPath(window.location.pathname)?.id === 'resize' ? 'resize' : 'compress')
+  const [splitOpen, setSplitOpen] = useState(() => toolPageForPath(window.location.pathname)?.id === 'split')
   const [items, setItems] = useState<ImageItem[]>([])
   const [compressOptions, setCompressOptions] = useState(defaultImageOptions)
   const [resizeOptions, setResizeOptions] = useState<ImageOptions>({ ...defaultImageOptions, format: defaultResizePreset.defaultFormat })
@@ -44,6 +47,7 @@ export default function App() {
   const batch = useRef<{ cancel: AbortController; dispose: AbortController } | null>(null)
   const ownedUrls = useRef(new Map<string, string>())
   const mode = splitOpen ? 'split' : editorMode
+  const page = toolPages[mode]
   const options = editorMode === 'resize' ? resizeOptions : compressOptions
   const resizePreset = resizePresets.find(({ id }) => id === resizeSelection.presetId) ?? defaultResizePreset
   const validResize = editorMode !== 'resize' || resizePreset.mode !== 'custom' || isValidResizeLength(resizeSelection.pixels)
@@ -56,6 +60,39 @@ export default function App() {
   if (resuming) actionLabel = '남은 파일 변환'
   else if (retryErrors) actionLabel = '실패 파일 다시 변환'
   else if (reconvert) actionLabel = '다시 변환'
+
+  const restoreRoute = useEffectEvent(() => {
+    const next = toolPageForPath(window.location.pathname)
+    if (!next || active.current) {
+      window.location.reload()
+      return
+    }
+    changeMode(next.id)
+  })
+
+  useEffect(() => {
+    const onPopState = () => restoreRoute()
+    window.addEventListener('popstate', onPopState)
+    return () => window.removeEventListener('popstate', onPopState)
+  }, [])
+
+  useEffect(() => {
+    const canonical = document.querySelector<HTMLLinkElement>('link[rel="canonical"]')
+    if (!canonical?.href) return
+    const address = new URL(page.path, canonical.href).href
+    document.title = page.title
+    canonical.href = address
+    for (const [property, content] of Object.entries({
+      'meta[name="description"]': page.description,
+      'meta[property="og:url"]': address,
+      'meta[property="og:title"]': page.title,
+      'meta[property="og:description"]': page.description,
+      'meta[name="twitter:title"]': page.title,
+      'meta[name="twitter:description"]': page.description,
+    })) document.querySelector(property)?.setAttribute('content', content)
+    const faq = document.getElementById('faq-data')
+    if (faq) faq.textContent = JSON.stringify(faqStructuredData(page.faq))
+  }, [page])
 
   useEffect(() => {
     mounted.current = true
@@ -201,12 +238,20 @@ export default function App() {
     invalidateResults()
   }
 
-  function changeMode(next: EditorMode | 'split') {
+  function changeMode(next: ToolPageId) {
     if (active.current) return
     setSplitOpen(next === 'split')
     if (next === 'split' || next === editorMode) return
     setEditorMode(next)
     invalidateResults()
+  }
+
+  function navigate(event: MouseEvent<HTMLAnchorElement>, next: ToolPageId) {
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+    event.preventDefault()
+    if (next === mode || active.current) return
+    window.history.pushState(null, '', toolPages[next].path)
+    changeMode(next)
   }
 
   function removeItem(id: string) {
@@ -320,13 +365,10 @@ export default function App() {
       <Header />
       <main className={`workbench${mode !== 'split' && (pending.length > 0 || operation === 'converting') ? ' has-mobile-action' : ''}`}>
         <div className="page-intro">
-          <h1>{mode === 'split' ? '상세페이지 자르기' : mode === 'resize' ? '일괄 리사이즈' : '이미지 압축 및 변환'}</h1>
-          <p>{mode === 'split' ? '절단 위치를 확인하고 각 조각을 원하는 포맷으로 저장하세요.' : mode === 'resize' ? '판매 채널이나 블로그에 맞는 크기로 여러 장을 한 번에 저장하세요.' : '여러 이미지의 용량을 줄이고, 원하는 포맷으로 한 번에 저장하세요.'}</p>
+          <h1>{page.heading}</h1>
+          <p>{page.intro}</p>
         </div>
-        <nav className="mode-nav" aria-label="이미지 작업 모드">
-          {(['compress', 'resize', 'split'] as const).map((key, i) => <button key={key} type="button" disabled={busy}
-            aria-pressed={mode === key} onClick={() => changeMode(key)}>{['일괄 압축·변환', '일괄 리사이즈', '상세페이지 자르기'][i]}</button>)}
-        </nav>
+        <ToolNavigation current={mode} disabled={busy} onNavigate={navigate} />
         {mode === 'split' ? <SplitWorkspace /> : <div className="workbench-grid">
           <div className="upload-area">
             {progress && <BatchProgress progress={progress} onCancel={cancelBatch}
@@ -361,7 +403,7 @@ export default function App() {
             onReset={reset} onDownload={downloadItem} onZip={downloadArchive} />
         </div>}
         <p className="sr-only" role="status">{announcement}</p>
-        <FaqSection />
+        <FaqSection faq={page.faq} />
       </main>
     </>
   )
