@@ -1,5 +1,5 @@
 import type { ExportFormat, ImageOptions, ImageResult } from '../types/image'
-import { encodePixels, finishResult, hasValidOptions, MIME_BY_FORMAT } from './imageCodec'
+import { encodeResult, hasValidOptions } from './imageCodec'
 
 import { resizeLayout, renderResize } from './resizeEngine'
 import { imageDecodeFailure, ImageProcessingError } from './imageFailure'
@@ -122,13 +122,9 @@ export async function compressImage(file: File, options: ImageOptions): Promise<
 
       renderResize(context, source.image, layout, options)
 
-      const mimeType = MIME_BY_FORMAT[options.format]
-      const blob = await encodePixels(context, options, () => canvasToBlob(canvas, mimeType, options.quality / 100))
-      if (blob.type !== mimeType) {
-        throw new ImageProcessingError('settings', `${options.format.toUpperCase()} 형식은 이 브라우저에서 지원하지 않습니다.`)
-      }
-
-      return await finishResult(file, originalFormat, options, blob, width, height, width !== source.width || height !== source.height || layout.contain)
+      const resized = width !== source.width || height !== source.height || layout.contain
+      return await encodeResult(file, originalFormat, options, context, resized,
+        (mimeType, quality) => canvasToBlob(canvas, mimeType, quality))
     } finally {
       canvas.width = 0
       canvas.height = 0

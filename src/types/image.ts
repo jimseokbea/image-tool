@@ -7,10 +7,27 @@ export type ResizeSpec =
   | { mode: 'width' | 'height'; pixels: number; upscale: boolean }
   | { mode: 'contain'; width: number; height: number }
 
-export type ResizePreset =
-  | { id: string; label: string; shopping?: true; defaultFormat: ExportFormat; mode: 'width'; pixels: number; upscale: boolean }
-  | { id: string; label: string; shopping?: true; defaultFormat: ExportFormat; mode: 'contain'; width: number; height: number }
-  | { id: string; label: string; shopping?: true; defaultFormat: ExportFormat; mode: 'custom'; axis: 'width' | 'height'; pixels: number; upscale: boolean }
+interface ResizePresetSource {
+  label: string
+  url: string
+  checkedAt: string
+}
+
+interface MarketImageRules {
+  name: string
+  formats: readonly Extract<ExportFormat, 'jpeg' | 'png'>[]
+  maxBytes: number
+  source: ResizePresetSource
+  note?: string
+}
+
+type ResizePresetBase = { id: string; label: string; shopping?: true; defaultFormat: ExportFormat }
+
+export type ResizePreset = ResizePresetBase & (
+  | { mode: 'width'; pixels: number; upscale: boolean; market?: never; source?: ResizePresetSource }
+  | { mode: 'contain'; width: number; height: number; market?: MarketImageRules }
+  | { mode: 'custom'; axis: 'width' | 'height'; pixels: number; upscale: boolean; market?: never }
+)
 
 export interface ResizeSelection {
   presetId: string
@@ -30,6 +47,7 @@ export type SplitAnalysisReply = { type: 'done'; analysis: SplitAnalysis } | { t
 
 export interface ImageOptions {
   resize?: ResizeSpec
+  maxBytes?: number
   keepOriginal: boolean
   format: ExportFormat
   quality: number
@@ -38,6 +56,8 @@ export interface ImageOptions {
 
 export interface ImageResult {
   keptOriginal?: boolean
+  maxBytes?: number
+  qualityUsed?: number
   blob: Blob
   width: number
   height: number

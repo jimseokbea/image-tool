@@ -1,10 +1,19 @@
 import { MAX_IMAGE_DIMENSION, type ExportFormat, type ImageOptions, type ImageResult } from '../types/image'
 import UPNG from 'upng-js'
 import { stripImageMetadata } from './imageMetadata'
+import { formatByteLimit, formatResultBytes, isValidMaxBytes, MIN_TARGET_QUALITY } from './byteLimits'
+import { ImageProcessingError } from './imageFailure'
+import { encodeToTarget } from './targetSize'
 
 export const MIME_BY_FORMAT: Record<ExportFormat, string> = { webp: 'image/webp', jpeg: 'image/jpeg', png: 'image/png' }
 const EXTENSION_BY_FORMAT: Record<ExportFormat, string> = { webp: 'webp', jpeg: 'jpg', png: 'png' }
 export type DrawingContext = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D
+
+export class UnsupportedImageEncoding extends ImageProcessingError {
+  constructor(format: ExportFormat) {
+    super('settings', `${format.toUpperCase()} 형식은 이 브라우저에서 지원하지 않습니다.`)
+  }
+}
 
 function paletteSize(quality: number): number {
   if (quality === 100) return 0
@@ -45,23 +54,46 @@ function completePng(encoded: ArrayBuffer) {
     end.getUint32(encoded.byteLength - 4) === 0xae426082
 }
 
-export async function finishResult(file: File, originalFormat: ExportFormat, options: ImageOptions,
-  blob: Blob, width: number, height: number, resized: boolean): Promise<ImageResult> {
-  const filename = outputFilename(file.name, options.format)
-  const encoded = { blob, width, height, filename }
+async function originalBlob(file: File, originalFormat: ExportFormat, options: ImageOptions,
+  blob: Blob, resized: boolean): Promise<Blob | undefined> {
   if (options.keepOriginal && !resized && originalFormat === options.format && blob.size > file.size) {
     try {
       const input = new Uint8Array(await file.arrayBuffer())
       const cleaned = stripImageMetadata(input, originalFormat)
-      if (cleaned) {
-        const kept = cleaned === input ? file : new Blob([cleaned], { type: MIME_BY_FORMAT[originalFormat] })
-        return { blob: kept, width, height, filename, keptOriginal: true }
-      }
+      if (cleaned) return cleaned === input ? file : new Blob([cleaned], { type: MIME_BY_FORMAT[originalFormat] })
     } catch {
-      return encoded
+      return undefined
     }
   }
-  return encoded
+}
+
+export async function encodeResult(file: File, originalFormat: ExportFormat, options: ImageOptions,
+  context: DrawingContext, resized: boolean, nativeEncode: (mimeType: string, quality: number) => Promise<Blob>): Promise<ImageResult> {
+  const { width, height } = context.canvas
+  const { format, maxBytes, quality } = options
+  const filename = outputFilename(file.name, format)
+  const mimeType = MIME_BY_FORMAT[format]
+  const encode = async (quality: number) => {
+    const blob = await encodePixels(context, { ...options, quality }, () => nativeEncode(mimeType, quality / 100))
+    if (blob.type !== mimeType) throw new UnsupportedImageEncoding(format)
+    return blob
+  }
+  const keepOriginal = (blob: Blob) => originalBlob(file, originalFormat, options, blob, resized)
+
+  if (maxBytes === undefined) {
+    const blob = await encode(quality)
+    const kept = await keepOriginal(blob)
+    return kept ? { blob: kept, width, height, filename, keptOriginal: true } : { blob, width, height, filename }
+  }
+
+  const result = await encodeToTarget(format, quality, maxBytes, encode, keepOriginal)
+  if ('measuredBytes' in result) {
+    if (format === 'png') throw new ImageProcessingError('settings', 'PNG는 용량 맞춤을 지원하지 않아요. JPEG로 바꿔 보세요')
+    const measured = formatResultBytes(result.measuredBytes, maxBytes)
+    const limit = formatByteLimit(maxBytes)
+    throw new ImageProcessingError('settings', `품질 ${MIN_TARGET_QUALITY}%로도 ${measured}라 한도 ${limit}를 넘어요. 크기를 줄여 보세요.`)
+  }
+  return { ...result, width, height, filename, maxBytes }
 }
 
 export function outputFilename(name: string, format: ExportFormat): string {
@@ -78,7 +110,9 @@ export function scaledSize(width: number, height: number, maxWidth: ImageOptions
 export function hasValidOptions(options: ImageOptions): boolean {
   return (options.format === 'webp' || options.format === 'jpeg' || options.format === 'png') &&
     Number.isSafeInteger(options.maxWidth) && options.maxWidth >= 0 && options.maxWidth <= MAX_IMAGE_DIMENSION &&
-    Number.isFinite(options.quality) && options.quality >= 10 && options.quality <= 100
+    Number.isFinite(options.quality) && options.quality >= 10 && options.quality <= 100 &&
+    (options.maxBytes === undefined || isValidMaxBytes(options.maxBytes) &&
+      (options.format === 'png' || options.quality >= MIN_TARGET_QUALITY))
 }
 
 export function drawImageForFormat(context: DrawingContext, image: CanvasImageSource, width: number, height: number, sourceWidth: number, sourceHeight: number, format: ExportFormat) {

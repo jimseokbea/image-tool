@@ -1,5 +1,5 @@
 /// <reference lib="webworker" />
-import { encodePixels, finishResult, hasValidOptions, MIME_BY_FORMAT } from './imageCodec'
+import { encodeResult, hasValidOptions, UnsupportedImageEncoding } from './imageCodec'
 import { resizeLayout, renderResize } from './resizeEngine'
 import { inputFormat } from './imageCompressor'
 import { asImageFailure, imageDecodeFailure, ImageProcessingError } from './imageFailure'
@@ -36,16 +36,21 @@ scope.onmessage = async (event: MessageEvent<WorkerRequest>) => {
     if (!context) throw new Error('이미지 변환을 초기화할 수 없습니다.')
     renderResize(context, bitmap, layout, options)
     bitmap.close(); bitmap = undefined
-    const mimeType = MIME_BY_FORMAT[options.format]
-    let blob: Blob
-    try { blob = await encodePixels(context, options, () => context.canvas.convertToBlob({ type: mimeType, quality: options.quality / 100 })) } catch (error) {
-      if (options.format === 'png') throw error
+    const result = await encodeResult(file, originalFormat, options, context, resized, async (type, quality) => {
+      try {
+        return await context.canvas.convertToBlob({ type, quality })
+      } catch (error) {
+        if (options.format === 'png') throw error
+        throw new UnsupportedImageEncoding(options.format)
+      }
+    })
+    reply({ type: 'done', result })
+  } catch (error) {
+    if (error instanceof UnsupportedImageEncoding) {
       reply({ type: 'unsupported' })
       return
     }
-    if (blob.type !== mimeType) { reply({ type: 'unsupported' }); return }
-    const result = await finishResult(file, originalFormat, options, blob, width, height, resized)
-    reply({ type: 'done', result })
-  } catch (error) { reply({ type: 'error', failure: asImageFailure(error) }) }
+    reply({ type: 'error', failure: asImageFailure(error) })
+  }
   finally { bitmap?.close(); if (canvas) { canvas.width = 0; canvas.height = 0 } }
 }
