@@ -1,6 +1,6 @@
 import type { ExportFormat, ImageResult, SplitRow } from '../types/image'
 import { canvasToBlob, inputFormat, loadImage } from './imageCompressor'
-import { MIME_BY_FORMAT, outputFilename } from './imageCodec'
+import { MIME_BY_FORMAT, outputFilename, UnsupportedImageEncoding } from './imageCodec'
 
 export async function splitImage(file: File, rows: readonly SplitRow[], format: ExportFormat, signal: AbortSignal,
   onProgress: (done: number) => void): Promise<ImageResult[]> {
@@ -26,7 +26,7 @@ export async function splitImage(file: File, rows: readonly SplitRow[], format: 
       }
       context.drawImage(source.image, 0, row.top, source.width, row.height, 0, 0, source.width, row.height)
       const blob = await canvasToBlob(canvas, MIME_BY_FORMAT[format], 0.9)
-      if (blob.type !== MIME_BY_FORMAT[format]) throw new Error('이 브라우저에서 선택한 출력 포맷을 지원하지 않습니다.')
+      if (blob.type !== MIME_BY_FORMAT[format]) throw new UnsupportedImageEncoding(format)
       const index = String(parts.length + 1).padStart(digits, '0')
       parts.push({ filename: base.slice(0, dot) + '_' + index + base.slice(dot), width: source.width, height: row.height, blob })
       onProgress(parts.length)

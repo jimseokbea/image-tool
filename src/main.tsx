@@ -2,6 +2,7 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './App.tsx'
+import { probeWebpSupport } from './engines/webpSupport'
 
 const container = document.querySelector('#root[data-tool]')
 if (container) {
@@ -11,7 +12,7 @@ if (container) {
   })
   root.render(
     <StrictMode>
-      <App />
+      <App webpProbes={probeWebpSupport()} />
     </StrictMode>,
   )
 }

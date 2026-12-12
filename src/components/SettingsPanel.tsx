@@ -4,6 +4,7 @@ import type { ExportFormat, ImageOptions } from '../types/image'
 import { FormatOptions } from './FormatOptions'
 import { ByteLimitSettings } from './ByteLimitSettings'
 import type { ByteLimitSelection } from '../types/byteLimit'
+import type { WebpSupport } from '../types/webp'
 import { MIN_TARGET_QUALITY } from '../engines/byteLimits'
 import './panels.css'
 
@@ -12,6 +13,7 @@ export interface SettingsPanelProps {
   options: ImageOptions
   recommendedFormat?: ExportFormat
   allowedFormats?: readonly ExportFormat[]
+  webpSupport: WebpSupport
   limit: ByteLimitSelection
   marketMax?: number
   onLimitChange: (next: ByteLimitSelection) => void
@@ -24,7 +26,7 @@ export interface SettingsPanelProps {
   canConvert: boolean
 }
 
-export function SettingsPanel({ children, options, recommendedFormat = 'webp', allowedFormats, limit, marketMax,
+export function SettingsPanel({ children, options, recommendedFormat = 'webp', allowedFormats, webpSupport, limit, marketMax,
   onLimitChange, onChange, onConvert, busy, converting, count, actionLabel, canConvert }: SettingsPanelProps) {
   const minQuality = limit !== 'none' && options.format !== 'png' ? MIN_TARGET_QUALITY : 10
   const update = <K extends keyof ImageOptions>(key: K, value: ImageOptions[K]) => onChange({ ...options, [key]: value })
@@ -36,7 +38,7 @@ export function SettingsPanel({ children, options, recommendedFormat = 'webp', a
 
       {children}
       <FormatOptions format={options.format} recommended={recommendedFormat} allowedFormats={allowedFormats}
-        disabled={busy} onChange={value => update('format', value)} />
+        webpSupport={webpSupport} disabled={busy} onChange={value => update('format', value)} />
       <ByteLimitSettings selection={limit} marketMax={marketMax} disabled={busy} onChange={onLimitChange} />
 
       <div className="setting-group quality-group">

@@ -11,7 +11,7 @@ export type DrawingContext = CanvasRenderingContext2D | OffscreenCanvasRendering
 
 export class UnsupportedImageEncoding extends ImageProcessingError {
   constructor(format: ExportFormat) {
-    super('settings', `${format.toUpperCase()} 형식은 이 브라우저에서 지원하지 않습니다.`)
+    super('settings', `${format === 'webp' ? 'WebP' : format.toUpperCase()} 형식은 이 브라우저에서 지원하지 않아요.`)
   }
 }
 

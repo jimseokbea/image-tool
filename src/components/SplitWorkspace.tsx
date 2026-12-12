@@ -10,6 +10,7 @@ import { createImageArchive } from '../engines/imageArchive'
 import { downloadUrl } from '../engines/download'
 import { inputFormat } from '../engines/imageCompressor'
 import type { ExportFormat, ImageResult, SplitAnalysis, SplitRow, SplitSpec } from '../types/image'
+import type { WebpSupport } from '../types/webp'
 
 type AnalysisState = { result: SplitAnalysis } | { error: string }
 
@@ -26,7 +27,7 @@ function useBlobUrl() {
   return [url, replace] as const
 }
 
-export function SplitWorkspace() {
+export function SplitWorkspace({ webpSupport }: { webpSupport: WebpSupport }) {
   const [file, setFile] = useState<File | null>(null)
   const [size, setSize] = useState<{ width: number; height: number } | null>(null)
   const [spec, setSpec] = useState<SplitSpec>({ by: 'count', value: 3 })
@@ -229,7 +230,8 @@ export function SplitWorkspace() {
           setFindWhitespace(e.target.checked)
         }} /> 여백에서 자르기 (권장)</label>
       </fieldset>
-      <FormatOptions format={format} disabled={busy} onChange={next => { if (next !== format) { clearParts(); setFormat(next) } }} />
+      <FormatOptions format={format} disabled={busy} recommended={webpSupport === false ? 'jpeg' : undefined}
+        webpSupport={webpSupport} onChange={next => { if (next !== format) { clearParts(); setFormat(next) } }} />
       {invalid && <p className="notice" role="alert">{invalid}</p>}
       <button type="button" className="convert-button" disabled={!rows.length || busy} onClick={() => void cut()}>
         {done !== null ? <><LoaderCircle className="animate-spin" aria-hidden="true" /> 처리 중…</> : <><Scissors aria-hidden="true" /> 자르기 시작</>}

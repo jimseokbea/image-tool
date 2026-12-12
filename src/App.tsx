@@ -22,13 +22,14 @@ import type { BatchProgressState, ImageItem, ImageOptions, ImageResult, ResizePr
 import { faqStructuredData, toolPageForPath, toolPages } from './site/pages'
 import type { ToolPageId } from './types/site'
 import type { ByteLimitSelection } from './types/byteLimit'
+import type { WebpProbes, WebpSupport } from './types/webp'
 
 type Operation = 'adding' | 'converting' | 'zipping'
 type EditorMode = 'compress' | 'resize'
 
 const defaultImageOptions: ImageOptions = { format: 'webp', quality: 80, maxWidth: 0, keepOriginal: true }
 
-export default function App() {
+export default function App({ webpProbes }: { webpProbes: WebpProbes }) {
   const [editorMode, setEditorMode] = useState<EditorMode>(() => toolPageForPath(window.location.pathname)?.id === 'resize' ? 'resize' : 'compress')
   const [splitOpen, setSplitOpen] = useState(() => toolPageForPath(window.location.pathname)?.id === 'split')
   const [items, setItems] = useState<ImageItem[]>([])
@@ -44,6 +45,8 @@ export default function App() {
   const [notice, setNotice] = useState('')
   const [importNotices, setImportNotices] = useState<{ name: string; reason: string }[]>([])
   const [announcement, setAnnouncement] = useState('')
+  const [batchWebp, setBatchWebp] = useState<WebpSupport>(null)
+  const [splitWebp, setSplitWebp] = useState<WebpSupport>(null)
   const active = useRef(false)
   const nextFileId = useRef(1)
   const nextPicker = useRef<HTMLInputElement>(null)
@@ -57,8 +60,11 @@ export default function App() {
   const market = editorMode === 'resize' ? resizePreset.market : undefined
   const limit = limits[editorMode]
   const maxBytes = resolveByteLimit(limit, market?.maxBytes)
-  const options = limit !== 'none' && savedOptions.format !== 'png' && savedOptions.quality < MIN_TARGET_QUALITY
-    ? { ...savedOptions, quality: MIN_TARGET_QUALITY } : savedOptions
+  const format = batchWebp === false && savedOptions.format === 'webp' ? 'jpeg' : savedOptions.format
+  const quality = limit !== 'none' && format !== 'png' ? Math.max(savedOptions.quality, MIN_TARGET_QUALITY) : savedOptions.quality
+  const options = { ...savedOptions, format, quality }
+  const waitingForWebp = format === 'webp' && batchWebp === null
+  const recommendedFormat = batchWebp === false ? 'jpeg' : editorMode === 'resize' ? resizePreset.defaultFormat : 'webp'
   const validResize = editorMode !== 'resize' || resizePreset.mode !== 'custom' || isValidResizeLength(resizeSelection.pixels)
   const busy = operation !== null
   const resuming = progress?.phase === 'cancelled' && items.some(item => item.status === 'ready')
@@ -69,6 +75,13 @@ export default function App() {
   if (resuming) actionLabel = '남은 파일 변환'
   else if (retryErrors) actionLabel = '실패 파일 다시 변환'
   else if (reconvert) actionLabel = '다시 변환'
+
+  useEffect(() => {
+    let subscribed = true
+    void webpProbes.batch.then(supported => { if (subscribed) setBatchWebp(supported) })
+    void webpProbes.split.then(supported => { if (subscribed) setSplitWebp(supported) })
+    return () => { subscribed = false }
+  }, [webpProbes])
 
   const restoreRoute = useEffectEvent(() => {
     const next = toolPageForPath(window.location.pathname)
@@ -228,6 +241,7 @@ export default function App() {
 
   function changeOptions(next: ImageOptions) {
     if (active.current) return
+    if (next.format === 'webp' && next.format !== options.format && batchWebp !== true) return
     if (market && !market.formats.some(format => format === next.format)) return
     if (next.format === options.format && next.quality === options.quality && next.maxWidth === options.maxWidth && next.keepOriginal === options.keepOriginal) return
     const updated = { ...next, quality: next.quality === options.quality ? savedOptions.quality : next.quality }
@@ -302,7 +316,7 @@ export default function App() {
   }
 
   async function convertItems(pending: ImageItem[], previous: BatchProgressState | null, single: boolean) {
-    if (!pending.length || !validResize || maxBytes === null || !begin('converting')) return
+    if (!pending.length || !validResize || maxBytes === null || waitingForWebp || !begin('converting')) return
     const batchOptions: ImageOptions = { ...options, maxBytes }
     if (editorMode === 'resize') batchOptions.resize = resolveResize(resizePreset, resizeSelection)
     const run = { cancel: new AbortController(), dispose: new AbortController() }
@@ -399,7 +413,7 @@ export default function App() {
           <p>{page.intro}</p>
         </div>
         <ToolNavigation current={mode} disabled={busy} onNavigate={navigate} />
-        {mode === 'split' ? <SplitWorkspace /> : <div className="workbench-grid">
+        {mode === 'split' ? <SplitWorkspace webpSupport={splitWebp} /> : <div className="workbench-grid">
           <div className="upload-area">
             {progress && <BatchProgress progress={progress} onCancel={cancelBatch}
               resultCount={items.filter((item) => item.result).length} busy={busy} zipping={operation === 'zipping'}
@@ -427,11 +441,11 @@ export default function App() {
               </div>
             </div>}
           </div>
-          <SettingsPanel options={options} recommendedFormat={mode === 'resize' ? resizePreset.defaultFormat : 'webp'}
+          <SettingsPanel options={options} recommendedFormat={recommendedFormat} webpSupport={batchWebp}
             limit={limit} marketMax={market?.maxBytes} allowedFormats={market?.formats} onLimitChange={changeLimit}
             onChange={changeOptions} onConvert={() => convertItems(pending, resuming ? progress : null, items.length === 1)} busy={busy}
             converting={operation === 'converting'} count={pending.length} actionLabel={actionLabel}
-            canConvert={pending.length > 0 && validResize && maxBytes !== null}>
+            canConvert={pending.length > 0 && validResize && maxBytes !== null && !waitingForWebp}>
             {mode === 'resize' && <ResizeSettings preset={resizePreset} value={resizeSelection} disabled={busy}
               onPresetChange={changeResizePreset} onChange={changeResizeSelection} />}
           </SettingsPanel>
