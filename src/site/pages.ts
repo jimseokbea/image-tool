@@ -1,4 +1,6 @@
 import type { FaqEntry, SitePage, ToolPage, ToolPageId } from '../types/site.ts'
+import { detailResizePresets, marketResizePresets, marketSource } from '../engines/resizePresets.ts'
+import { formatByteLimit } from '../engines/byteLimits.ts'
 
 export const defaultSiteOrigin = 'https://image-tool.vngn3373.workers.dev'
 export const shareImage = '/og-image.jpg?v=3'
@@ -56,18 +58,26 @@ export const toolPages: Record<ToolPageId, ToolPage> = {
     id: 'resize',
     label: '일괄 리사이즈',
     path: '/resize',
-    title: '이미지 일괄 리사이즈·스마트스토어 썸네일 | Framekit',
+    title: '이미지 일괄 리사이즈·마켓 대표이미지 | Framekit',
     heading: '일괄 리사이즈',
-    description: '스마트스토어 상세 가로 860px, 쿠팡 780px, 카카오톡 스토어 750px, 쇼핑몰 썸네일 1000×1000px에 맞춰 여러 이미지의 크기를 한 번에 바꾸세요.',
+    description: `쿠팡, 스마트스토어 등 ${marketResizePresets.length}개 마켓 대표이미지와 상세페이지 가로폭에 맞춰 여러 이미지의 크기를 한 번에 바꾸세요.`,
     intro: '판매 채널이나 블로그에 맞는 크기로 여러 장을 한 번에 저장하세요.',
     faq: [
       {
-        question: '쇼핑몰 이미지는 어떤 규격으로 맞출 수 있나요?',
-        answer: '스마트스토어 상세 860px, 쿠팡 상세 780px, 카카오톡 스토어 750px, 쇼핑몰 썸네일 1000×1000px을 고를 수 있습니다. 쇼핑몰 규격을 고르면 JPEG가 기본으로 선택됩니다.',
+        question: '마켓별 대표이미지 크기와 최대 용량은 얼마인가요?',
+        answer: `Framekit의 출력 규격은 ${marketResizePresets.map(({ width, height, market }) => `${market.name} ${width}×${height}px(${formatByteLimit(market.maxBytes)})`).join(', ')}입니다. 괄호 안은 ${marketSource.label}(${marketSource.checkedAt}) 기준의 파일 한 장당 최대 용량입니다.`,
+      },
+      {
+        question: '대표이미지가 용량 한도를 넘으면 어떻게 되나요?',
+        answer: 'JPEG는 픽셀 크기를 유지한 채 품질을 40%까지 낮춰 봅니다. 그래도 한도를 넘으면 해당 파일에 실패 이유를 표시하고 다음 파일을 처리합니다. PNG가 한도를 넘으면 JPEG로 바꿔 다시 시도해 보세요.',
+      },
+      {
+        question: '상세페이지 이미지는 어떤 가로폭을 선택할 수 있나요?',
+        answer: `${detailResizePresets.map(({ label }) => label).join(', ')}를 고를 수 있습니다.`,
       },
       {
         question: '원본 비율은 유지되나요?',
-        answer: '가로나 세로 길이를 기준으로 원본 비율에 맞춰 크기를 바꿉니다. 정사각형 썸네일은 이미지를 가운데에 맞추고 남은 곳을 흰 여백으로 채웁니다. 가로폭 규격에서 작은 이미지를 키울지는 직접 선택할 수 있습니다.',
+        answer: '가로나 세로 길이를 기준으로 원본 비율에 맞춰 크기를 바꿉니다. 마켓 대표이미지와 정사각형 썸네일은 이미지를 가운데에 맞추고 남은 곳을 흰 여백으로 채웁니다. 가로폭 규격에서 작은 이미지를 키울지는 직접 선택할 수 있습니다.',
       },
       localProcessing,
       locationMetadata,

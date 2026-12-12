@@ -16,10 +16,12 @@ import { processBatch } from './engines/batchProcessor'
 import { createImageArchive } from './engines/imageArchive'
 import { downloadUrl } from './engines/download'
 import { isValidResizeLength } from './engines/resizeEngine'
+import { MIN_TARGET_QUALITY, resolveByteLimit } from './engines/byteLimits'
 import { createResizeSelection, defaultResizePreset, resizePresets, resolveResize } from './engines/resizePresets'
 import type { BatchProgressState, ImageItem, ImageOptions, ImageResult, ResizePreset, ResizeSelection } from './types/image'
 import { faqStructuredData, toolPageForPath, toolPages } from './site/pages'
 import type { ToolPageId } from './types/site'
+import type { ByteLimitSelection } from './types/byteLimit'
 
 type Operation = 'adding' | 'converting' | 'zipping'
 type EditorMode = 'compress' | 'resize'
@@ -33,6 +35,7 @@ export default function App() {
   const [compressOptions, setCompressOptions] = useState(defaultImageOptions)
   const [resizeOptions, setResizeOptions] = useState<ImageOptions>({ ...defaultImageOptions, format: defaultResizePreset.defaultFormat })
   const [resizeSelection, setResizeSelection] = useState(() => createResizeSelection(defaultResizePreset))
+  const [limits, setLimits] = useState<Record<EditorMode, ByteLimitSelection>>({ compress: 'none', resize: 'none' })
   const [operation, setOperation] = useState<Operation | null>(null)
   const [progress, setProgress] = useState<BatchProgressState | null>(null)
   const [importProgress, setImportProgress] = useState({ checked: 0, total: 0 })
@@ -49,8 +52,13 @@ export default function App() {
   const ownedUrls = useRef(new Map<string, string>())
   const mode = splitOpen ? 'split' : editorMode
   const page = toolPages[mode]
-  const options = editorMode === 'resize' ? resizeOptions : compressOptions
+  const savedOptions = editorMode === 'resize' ? resizeOptions : compressOptions
   const resizePreset = resizePresets.find(({ id }) => id === resizeSelection.presetId) ?? defaultResizePreset
+  const market = editorMode === 'resize' ? resizePreset.market : undefined
+  const limit = limits[editorMode]
+  const maxBytes = resolveByteLimit(limit, market?.maxBytes)
+  const options = limit !== 'none' && savedOptions.format !== 'png' && savedOptions.quality < MIN_TARGET_QUALITY
+    ? { ...savedOptions, quality: MIN_TARGET_QUALITY } : savedOptions
   const validResize = editorMode !== 'resize' || resizePreset.mode !== 'custom' || isValidResizeLength(resizeSelection.pixels)
   const busy = operation !== null
   const resuming = progress?.phase === 'cancelled' && items.some(item => item.status === 'ready')
@@ -220,9 +228,17 @@ export default function App() {
 
   function changeOptions(next: ImageOptions) {
     if (active.current) return
+    if (market && !market.formats.some(format => format === next.format)) return
     if (next.format === options.format && next.quality === options.quality && next.maxWidth === options.maxWidth && next.keepOriginal === options.keepOriginal) return
-    if (editorMode === 'resize') setResizeOptions(next)
-    else setCompressOptions(next)
+    const updated = { ...next, quality: next.quality === options.quality ? savedOptions.quality : next.quality }
+    if (editorMode === 'resize') setResizeOptions(updated)
+    else setCompressOptions(updated)
+    invalidateResults()
+  }
+
+  function changeLimit(next: ByteLimitSelection) {
+    if (active.current) return
+    setLimits(previous => ({ ...previous, [editorMode]: next }))
     invalidateResults()
   }
 
@@ -230,6 +246,9 @@ export default function App() {
     if (active.current || next.id === resizePreset.id) return
     setResizeSelection(createResizeSelection(next))
     setResizeOptions((previous) => ({ ...previous, format: next.defaultFormat }))
+    if (next.market || resizePreset.market) {
+      setLimits(previous => ({ ...previous, resize: next.market?.maxBytes ?? 'none' }))
+    }
     invalidateResults()
   }
 
@@ -283,10 +302,9 @@ export default function App() {
   }
 
   async function convertItems(pending: ImageItem[], previous: BatchProgressState | null, single: boolean) {
-    if (!pending.length || !validResize || !begin('converting')) return
-    const batchOptions = editorMode === 'resize'
-      ? { ...options, resize: resolveResize(resizePreset, resizeSelection) }
-      : options
+    if (!pending.length || !validResize || maxBytes === null || !begin('converting')) return
+    const batchOptions: ImageOptions = { ...options, maxBytes }
+    if (editorMode === 'resize') batchOptions.resize = resolveResize(resizePreset, resizeSelection)
     const run = { cancel: new AbortController(), dispose: new AbortController() }
     if (pending.some((item) => item.status === 'error')) {
       const retryIds = new Set(pending.map((item) => item.id))
@@ -394,9 +412,10 @@ export default function App() {
             </div>}
           </div>
           <SettingsPanel options={options} recommendedFormat={mode === 'resize' ? resizePreset.defaultFormat : 'webp'}
+            limit={limit} marketMax={market?.maxBytes} allowedFormats={market?.formats} onLimitChange={changeLimit}
             onChange={changeOptions} onConvert={() => convertItems(pending, resuming ? progress : null, items.length === 1)} busy={busy}
             converting={operation === 'converting'} count={pending.length} actionLabel={actionLabel}
-            canConvert={pending.length > 0 && validResize}>
+            canConvert={pending.length > 0 && validResize && maxBytes !== null}>
             {mode === 'resize' && <ResizeSettings preset={resizePreset} value={resizeSelection} disabled={busy}
               onPresetChange={changeResizePreset} onChange={changeResizeSelection} />}
           </SettingsPanel>

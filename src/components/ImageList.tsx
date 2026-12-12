@@ -1,5 +1,6 @@
 import { Archive, Check, Download, Image as ImageIcon, LoaderCircle, Trash2, X } from 'lucide-react'
 import type { ImageItem } from '../types/image'
+import { formatByteLimit, formatResultBytes } from '../engines/byteLimits'
 import './panels.css'
 
 export interface ImageListProps {
@@ -36,8 +37,13 @@ export function ImageList({ items, busy, zipping, onRemove, onReset, onDownload,
             <div className="file-detail">
               <strong title={item.file.name}>{item.file.name}</strong>
               <span className="file-meta tabular-nums">
-                원본 {bytes(item.file.size)}{item.result && <> <i>→</i> 결과 {bytes(item.result.blob.size)} {savedSize(item)}</>}
+                원본 {item.result?.maxBytes ? formatResultBytes(item.file.size, item.result.maxBytes) : bytes(item.file.size)}
+                {item.result && !item.result.maxBytes && <> <i>→</i> 결과 {bytes(item.result.blob.size)} {savedSize(item)}</>}
               </span>
+              {item.result?.maxBytes !== undefined && <span className="file-meta tabular-nums">
+                {item.result.qualityUsed !== undefined ? `품질 ${item.result.qualityUsed}%로 맞춤` : '최종 용량'}
+                {' · '}{formatResultBytes(item.result.blob.size, item.result.maxBytes)} / 한도 {formatByteLimit(item.result.maxBytes)}
+              </span>}
               {item.result && <span className="file-dimensions tabular-nums">{item.result.width} × {item.result.height}px</span>}
               {item.error && <span className="file-error">{item.error.message}</span>}
             </div>

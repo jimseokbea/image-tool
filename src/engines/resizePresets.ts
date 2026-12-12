@@ -1,16 +1,74 @@
-import type { ResizePreset, ResizeSelection, ResizeSpec } from '../types/image'
+import type { ResizePreset, ResizeSelection, ResizeSpec } from '../types/image.ts'
 
-// 출처: 카페24 고객센터 오픈마켓 규격표, 2026-12 확인, 마켓 정책은 바뀔 수 있음
-export const resizePresets: readonly ResizePreset[] = [
-  { id: 'store', label: '스마트스토어 상세 · 가로 860px', shopping: true, defaultFormat: 'jpeg', mode: 'width', pixels: 860, upscale: false },
-  { id: 'coupang', label: '쿠팡 상세 · 780px', shopping: true, defaultFormat: 'jpeg', mode: 'width', pixels: 780, upscale: false },
-  { id: 'kakao', label: '카카오톡 스토어 · 750px', shopping: true, defaultFormat: 'jpeg', mode: 'width', pixels: 750, upscale: false },
+export const marketSource = {
+  label: '카페24 규격표',
+  url: 'https://support.cafe24.com/hc/ko/articles/7556261860761',
+  checkedAt: '2026-12',
+}
+
+const detailSource = {
+  ...marketSource,
+  url: 'https://support.cafe24.com/hc/ko/articles/7556261977753',
+}
+
+const bytesPerMegabyte = 1_000_000
+const marketFormats = ['jpeg', 'png'] as const
+const marketDefinitions = [
+  { id: 'coupang', name: '쿠팡', maxMB: 5, note: '카페24 권장 크기는 500×500px이고, 등록 범위는 100×100~5000×5000px입니다.' },
+  { id: 'smartstore', name: '스마트스토어', maxMB: 20, note: '최소 크기는 600×600px입니다. 카페24 규격표에는 BMP와 GIF도 등록 가능 포맷으로 안내되어 있습니다.' },
+  { id: '11st', name: '11번가', maxMB: 3, note: '최소 크기는 600×600px입니다. 1000×1000px 이상이면 확대보기로 등록됩니다.' },
+  { id: 'gmarket', name: 'G마켓', maxMB: 2, note: '최소 600×600px, 권장 1000×1000px입니다.' },
+  { id: 'auction', name: '옥션', maxMB: 2, note: '최소 600×600px, 권장 1000×1000px입니다.' },
+  { id: 'ssg', name: 'SSG', maxMB: 5, size: 1200, note: '종합몰·이마트몰 기준 최소 720×720px, 권장 1200×1200px입니다.' },
+  { id: 'lotteon', name: '롯데ON', maxMB: 5, note: '품목별 이미지의 최소·권장 크기는 1000×1000px입니다.' },
+  { id: 'kakao', name: '카카오톡스토어', maxMB: 10, note: '정사각형 대표이미지는 최소 375×375px, 권장 750×750px입니다.' },
+  { id: 'ably', name: '에이블리', maxMB: 1, note: '최소·권장 크기는 640×640px입니다. 에이블리는 GIF도 받습니다.' },
+]
+
+export const marketResizePresets = marketDefinitions.map(({ id, name, maxMB, size = 1000, note }) => ({
+  id: `market-${id}`,
+  label: `${name} 대표이미지`,
+  shopping: true,
+  defaultFormat: 'jpeg',
+  mode: 'contain',
+  width: size,
+  height: size,
+  market: { name, formats: marketFormats, maxBytes: maxMB * bytesPerMegabyte, source: marketSource, note },
+}) satisfies ResizePreset)
+
+const detailDefinitions = [
+  { id: 'store', name: '스마트스토어·G마켓·옥션', pixels: 860 },
+  { id: 'coupang', name: '쿠팡·11번가(모바일)', pixels: 780 },
+  { id: 'kakao', name: '카카오톡 스토어', pixels: 750 },
+]
+
+export const detailResizePresets = detailDefinitions.map(({ id, name, pixels }) => ({
+  id,
+  label: `${name} 상세 ${pixels}px`,
+  pixels,
+  shopping: true,
+  defaultFormat: 'jpeg',
+  mode: 'width',
+  upscale: false,
+  source: detailSource,
+}) satisfies ResizePreset)
+
+export const otherResizePresets: readonly ResizePreset[] = [
+  ...detailResizePresets,
   { id: 'square', label: '쇼핑몰 썸네일 · 1000 × 1000px', shopping: true, defaultFormat: 'jpeg', mode: 'contain', width: 1000, height: 1000 },
   { id: 'blog', label: '블로그 본문 · 가로 1200px', defaultFormat: 'webp', mode: 'width', pixels: 1200, upscale: true },
   { id: 'custom', label: '직접 입력', defaultFormat: 'webp', mode: 'custom', axis: 'width', pixels: 860, upscale: true },
 ]
 
-export const defaultResizePreset = resizePresets[0]
+export const resizePresets: readonly ResizePreset[] = [...marketResizePresets, ...otherResizePresets]
+export const defaultResizePreset = otherResizePresets[0]
+
+type SquarePreset = Extract<ResizePreset, { mode: 'contain' }>
+
+export function marketPresetSummary({ label, width, height }: SquarePreset, market: NonNullable<SquarePreset['market']>): string {
+  const formats = market.formats.map(format => format === 'jpeg' ? 'JPG' : 'PNG').join('/')
+  return `${label} · ${width}×${height} · ${formats} · ${market.maxBytes / bytesPerMegabyte}MB 이하`
+}
 
 export function createResizeSelection(preset: ResizePreset): ResizeSelection {
   return {

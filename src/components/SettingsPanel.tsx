@@ -2,12 +2,19 @@ import { ArrowRight, SlidersHorizontal } from 'lucide-react'
 import type { CSSProperties, ReactNode } from 'react'
 import type { ExportFormat, ImageOptions } from '../types/image'
 import { FormatOptions } from './FormatOptions'
+import { ByteLimitSettings } from './ByteLimitSettings'
+import type { ByteLimitSelection } from '../types/byteLimit'
+import { MIN_TARGET_QUALITY } from '../engines/byteLimits'
 import './panels.css'
 
 export interface SettingsPanelProps {
   children?: ReactNode
   options: ImageOptions
   recommendedFormat?: ExportFormat
+  allowedFormats?: readonly ExportFormat[]
+  limit: ByteLimitSelection
+  marketMax?: number
+  onLimitChange: (next: ByteLimitSelection) => void
   onChange: (options: ImageOptions) => void
   onConvert: () => void
   busy: boolean
@@ -17,7 +24,9 @@ export interface SettingsPanelProps {
   canConvert: boolean
 }
 
-export function SettingsPanel({ children, options, recommendedFormat = 'webp', onChange, onConvert, busy, converting, count, actionLabel, canConvert }: SettingsPanelProps) {
+export function SettingsPanel({ children, options, recommendedFormat = 'webp', allowedFormats, limit, marketMax,
+  onLimitChange, onChange, onConvert, busy, converting, count, actionLabel, canConvert }: SettingsPanelProps) {
+  const minQuality = limit !== 'none' && options.format !== 'png' ? MIN_TARGET_QUALITY : 10
   const update = <K extends keyof ImageOptions>(key: K, value: ImageOptions[K]) => onChange({ ...options, [key]: value })
 
   return (
@@ -25,7 +34,10 @@ export function SettingsPanel({ children, options, recommendedFormat = 'webp', o
       <div className="panel-heading"><span className="heading-icon"><SlidersHorizontal /></span><h2>변환 설정</h2></div>
       <div className="panel-divider" />
 
-      <FormatOptions format={options.format} recommended={recommendedFormat} disabled={busy} onChange={value => update('format', value)} />
+      {children}
+      <FormatOptions format={options.format} recommended={recommendedFormat} allowedFormats={allowedFormats}
+        disabled={busy} onChange={value => update('format', value)} />
+      <ByteLimitSettings selection={limit} marketMax={marketMax} disabled={busy} onChange={onLimitChange} />
 
       <div className="setting-group quality-group">
         <div className="setting-label">
@@ -36,20 +48,20 @@ export function SettingsPanel({ children, options, recommendedFormat = 'webp', o
           id="image-quality"
           className="quality-slider"
           type="range"
-          min="10"
+          min={minQuality}
           max="100"
           step="1"
           value={options.quality}
           aria-valuetext={`${options.quality}%`}
-          style={{ '--range-progress': `${((options.quality - 10) / 90) * 100}%` } as CSSProperties}
+          style={{ '--range-progress': `${((options.quality - minQuality) / (100 - minQuality)) * 100}%` } as CSSProperties}
           disabled={busy}
           onChange={(event) => update('quality', Number(event.target.value))}
         />
-        <div className="range-endpoints" aria-hidden="true"><span>10%</span><span>100%</span></div>
+        <div className="range-endpoints" aria-hidden="true"><span>{minQuality}%</span><span>100%</span></div>
         {options.format === 'png' && <p className="setting-help">100%는 무손실로 저장합니다. 품질을 낮추면 사용하는 색상 수가 줄어듭니다.</p>}
       </div>
 
-      {children ?? <div className="setting-group">
+      {!children && <div className="setting-group">
         <label className="setting-label" htmlFor="max-width"><span>최대 가로폭</span></label>
         <select id="max-width" value={options.maxWidth} disabled={busy} onChange={(event) => update('maxWidth', Number(event.target.value))}>
           <option value={0}>원본 크기 유지</option>
