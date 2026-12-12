@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { encodeToTarget } from '../src/engines/targetSize.ts'
-import { formatResultBytes, isValidMaxBytes, resolveByteLimit } from '../src/engines/byteLimits.ts'
+import { formatBytes, isValidMaxBytes, resolveByteLimit } from '../src/engines/byteLimits.ts'
 
 const maxBytes = 50_000
 
@@ -16,8 +16,15 @@ test('market limits accept exact decimal KB and cannot be removed or exceeded', 
   for (const [kb, bytes] of [['50', 50_000], ['65.006', 65_006], ['1000', cap]]) {
     assert.equal(resolveByteLimit({ customKB: kb }, cap), bytes)
   }
-  assert.equal(formatResultBytes(cap + 1, cap), '1,000,001바이트')
-  assert.equal(formatResultBytes(50_005, 50_006), '50,005바이트')
+  assert.equal(formatBytes(cap + 1, { limit: cap }), '1,000,001바이트')
+  assert.equal(formatBytes(50_005, { limit: 50_006 }), '50,005바이트')
+})
+
+test('formats file sizes and exact caps in decimal units', () => {
+  assert.equal(formatBytes(3_190_497), '3.19MB')
+  assert.equal(formatBytes(139), '139바이트')
+  assert.equal(formatBytes(1_000_000, { exact: true }), '1MB')
+  assert.equal(formatBytes(124_762, { exact: true }), '124.762KB')
 })
 const blob = (size) => ({ size })
 

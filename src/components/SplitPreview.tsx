@@ -42,7 +42,7 @@ export function SplitPreview({ name, src, size, rows, findWhitespace, status, se
       <span className="heading-icon"><ScanLine aria-hidden="true" /></span><h2 id="split-preview-heading">절단 위치 미리보기</h2>
     </div>
     <div className="panel-divider" />
-    {name && <p className="setting-help break-all">{name}{size && ` · 세로 ${size.height.toLocaleString()}px`}</p>}
+    {name && <p className="setting-help"><span className="file-name">{name}</span>{size && ` · 세로 ${size.height.toLocaleString()}px`}</p>}
     {canScrollOverview && <p className="setting-help">미리보기 안을 위아래로 스크롤해 절단선을 확인하세요.</p>}
     <p className="split-preview-status" role="status">{status || (rows.length > 0 ? `총 ${rows.length.toLocaleString()}조각` : '')}</p>
     {searchControls}

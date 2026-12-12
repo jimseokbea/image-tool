@@ -88,13 +88,13 @@
 .file-thumbnail-placeholder { display: grid; place-items: center; color: #9aa4af; }
 .file-thumbnail-placeholder svg { width: 20px; height: 20px; }
 .file-detail { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
-.file-detail strong { overflow: hidden; color: #333d4b; font-size: 13px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.file-detail strong { color: #333d4b; font-size: 13px; font-weight: 600; }
 .file-meta, .file-dimensions { color: #626f7d; font-size: 12px; }
 .file-meta i { margin: 0 2px; font-style: normal; color: #586575; }
 .file-dimensions { color: #657280; }
 .size-delta { margin-left: 3px; color: #586575; font-weight: 600; }
 .size-delta.is-larger { color: #4e5968; }
-.file-error { color: #b35454; font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; }
+.file-error { color: #b35454; font-size: 12px; line-height: 1.5; }
 .status-chip { display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-width: 50px; padding: 5px 7px; border-radius: 5px; background: #f2f4f6; color: #586575; font-size: 11px; font-weight: 600; white-space: nowrap; }
 .status-chip svg { width: 12px; height: 12px; }
 .status-processing svg { animation: panel-spin 1s linear infinite; }

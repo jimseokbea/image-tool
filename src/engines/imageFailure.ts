@@ -2,16 +2,19 @@ import type { ImageFailure } from '../types/image'
 
 export class ImageProcessingError extends Error {
   readonly kind: ImageFailure['kind']
+  readonly code: ImageFailure['code']
 
-  constructor(kind: ImageFailure['kind'], message: string) {
+  constructor(kind: ImageFailure['kind'], message: string, code?: ImageFailure['code']) {
     super(message)
     this.kind = kind
+    this.code = code
   }
 }
 
 export function asImageFailure(error: unknown): ImageFailure {
   return {
     kind: error instanceof ImageProcessingError ? error.kind : 'temporary',
+    code: error instanceof ImageProcessingError ? error.code : undefined,
     message: error instanceof Error ? error.message : '이미지를 변환할 수 없습니다.',
   }
 }

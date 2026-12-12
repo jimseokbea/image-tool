@@ -1,5 +1,5 @@
 import { Archive, LoaderCircle, Scissors, SlidersHorizontal } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Dropzone } from './Dropzone'
 import { FormatOptions } from './FormatOptions'
 import { SplitPreview } from './SplitPreview'
@@ -42,7 +42,7 @@ export function SplitWorkspace() {
   const [zipping, setZipping] = useState(false)
   const [checking, setChecking] = useState(false)
   const [done, setDone] = useState<number | null>(null)
-  const [notice, setNotice] = useState('')
+  const [notice, setNotice] = useState<ReactNode>('')
   const [readError, setReadError] = useState('')
   const [preview, setPreview] = useBlobUrl()
   const run = useRef<AbortController | null>(null)
@@ -130,7 +130,7 @@ export function SplitWorkspace() {
     if (ticket !== selection.current) return
     setChecking(false)
     if (!format) {
-      setNotice(`‘${next.name}’은 지원하지 않는 파일 형식입니다 (JPG, PNG, WebP만 가능).`)
+      setNotice(<>‘<span className="file-name">{next.name}</span>’은 지원하지 않는 파일 형식입니다 (JPG, PNG, WebP만 가능).</>)
       return
     }
     clearParts()
@@ -192,7 +192,9 @@ export function SplitWorkspace() {
   return <div className="workbench-grid">
     <div className="upload-area">
       <Dropzone single busy={busy} adding={checking} onFiles={choose} />
-      {(notice || readError) && <p className="notice" role="alert">{notice || readError}</p>}
+      {(notice || readError) && <p className="notice" role="alert"><span className="notice-details">
+        {notice || <>‘<span className="file-name">{file?.name}</span>’ {readError}</>}
+      </span></p>}
       <SplitPreview key={preview} name={file?.name} src={readError ? '' : preview} size={size} rows={rows}
         findWhitespace={findWhitespace} status={previewStatus}
         searchControls={canExpand && <div className="split-search-controls">
@@ -208,7 +210,7 @@ export function SplitWorkspace() {
           {searchError && <p className="notice" role="alert">{searchError}</p>}
         </div>}
         onLoad={image => setSize({ width: image.naturalWidth, height: image.naturalHeight })}
-        onError={() => { setSize(null); setReadError(`‘${file?.name}’ 이미지가 손상됐거나 읽을 수 없습니다. 다른 파일을 선택해 주세요.`) }} />
+        onError={() => { setSize(null); setReadError('이미지가 손상됐거나 읽을 수 없습니다. 다른 파일을 선택해 주세요.') }} />
     </div>
     <aside className="panel settings-panel split-settings" aria-label="자르기 설정">
       <div className="panel-heading"><span className="heading-icon"><SlidersHorizontal aria-hidden="true" /></span><h2>자르기 설정</h2></div>
@@ -239,7 +241,7 @@ export function SplitWorkspace() {
       </button>}
       {zipFailed && <ol className="split-piece-list" aria-label="개별 다운로드">
         {parts.map(part => <li key={part.filename}><button type="button" className="split-piece" disabled={busy}
-          onClick={() => downloadUrl(setDownloadUrl(part.blob), part.filename)}>{part.filename} 다운로드</button></li>)}
+          onClick={() => downloadUrl(setDownloadUrl(part.blob), part.filename)}><span className="file-name">{part.filename}</span> 다운로드</button></li>)}
       </ol>}
     </aside>
   </div>

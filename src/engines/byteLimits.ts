@@ -1,5 +1,7 @@
-import type { ByteLimitSelection } from '../types/byteLimit.ts'
+import type { ByteDisplayOptions, ByteLimitSelection } from '../types/byteLimit.ts'
 
+export const BYTES_PER_KB = 1000
+export const BYTES_PER_MB = 1_000_000
 export const MIN_LIMIT_BYTES = 50_000
 export const MIN_TARGET_QUALITY = 40
 export const standardByteLimits = [500_000, 1_000_000, 2_000_000, 5_000_000]
@@ -16,24 +18,21 @@ export function resolveByteLimit(selection: ByteLimitSelection, marketMax?: numb
   if (typeof selection === 'number') bytes = selection
   else {
     const kb = Number(selection.customKB)
-    bytes = Math.round(kb * 1000)
-    if (bytes / 1000 !== kb) return null
+    bytes = Math.round(kb * BYTES_PER_KB)
+    if (bytes / BYTES_PER_KB !== kb) return null
   }
   if (!isValidMaxBytes(bytes) || (marketMax !== undefined && bytes > marketMax)) return null
   return bytes
 }
 
-export function formatByteLimit(bytes: number): string {
-  return bytes % 1_000_000 === 0 ? `${bytes / 1_000_000}MB` : `${bytes / 1000}KB`
-}
-
-export function formatResultBytes(bytes: number, limit: number): string {
-  const inMB = bytes >= 1_000_000 || limit >= 1_000_000
-  const unit = inMB ? 1_000_000 : 1000
-  const rounded = Number((bytes / unit).toFixed(2))
-  const displayedBytes = Math.round(rounded * unit)
-  if ((displayedBytes === 0 && bytes > 0) || (bytes <= limit) !== (displayedBytes <= limit)) {
+export function formatBytes(bytes: number, { exact = false, limit }: ByteDisplayOptions = {}): string {
+  if (bytes < BYTES_PER_KB) return `${bytes.toLocaleString('ko-KR')}바이트`
+  const inMB = bytes >= BYTES_PER_MB && (!exact || bytes % BYTES_PER_MB === 0)
+  const unit = inMB ? BYTES_PER_MB : BYTES_PER_KB
+  const value = exact ? bytes / unit : Number((bytes / unit).toFixed(2))
+  const displayedBytes = Math.round(value * unit)
+  if (limit !== undefined && (bytes <= limit) !== (displayedBytes <= limit)) {
     return `${bytes.toLocaleString('ko-KR')}바이트`
   }
-  return `${rounded}${inMB ? 'MB' : 'KB'}`
+  return `${value}${inMB ? 'MB' : 'KB'}`
 }

@@ -123,8 +123,9 @@ export async function compressImage(file: File, options: ImageOptions): Promise<
       renderResize(context, source.image, layout, options)
 
       const resized = width !== source.width || height !== source.height || layout.contain
-      return await encodeResult(file, originalFormat, options, context, resized,
+      const result = await encodeResult(file, originalFormat, options, context, resized,
         (mimeType, quality) => canvasToBlob(canvas, mimeType, quality))
+      return { ...result, upscaleFactor: layout.upscaleFactor }
     } finally {
       canvas.width = 0
       canvas.height = 0

@@ -1,6 +1,6 @@
 import { Archive, Check, Download, Image as ImageIcon, LoaderCircle, Trash2, X } from 'lucide-react'
 import type { ImageItem } from '../types/image'
-import { formatByteLimit, formatResultBytes } from '../engines/byteLimits'
+import { formatBytes } from '../engines/byteLimits'
 import './panels.css'
 
 export interface ImageListProps {
@@ -13,7 +13,7 @@ export interface ImageListProps {
   onZip: () => void
 }
 
-const bytes = (value: number) => value < 1024 ? `${value.toLocaleString()} B` : value < 1024 * 1024 ? `${(value / 1024).toFixed(1)} KB` : `${(value / 1024 / 1024).toFixed(1)} MB`
+const upscaleNumber = new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 2 })
 const statusText: Record<ImageItem['status'], string> = { ready: '대기', processing: '변환 중', done: '완료', error: '변환 실패' }
 
 function savedSize(item: ImageItem) {
@@ -35,16 +35,21 @@ export function ImageList({ items, busy, zipping, onRemove, onReset, onDownload,
           {items.map((item) => <li className="image-item" key={item.id}>
             {item.previewUrl ? <img className="file-thumbnail" src={item.previewUrl} alt="" loading="lazy" decoding="async" /> : <span className="file-thumbnail file-thumbnail-placeholder" role="img" aria-label={`${item.file.name} 미리보기 없음`}><ImageIcon /></span>}
             <div className="file-detail">
-              <strong title={item.file.name}>{item.file.name}</strong>
+              <strong className="file-name" title={item.file.name}>{item.file.name}</strong>
               <span className="file-meta tabular-nums">
-                원본 {item.result?.maxBytes ? formatResultBytes(item.file.size, item.result.maxBytes) : bytes(item.file.size)}
-                {item.result && !item.result.maxBytes && <> <i>→</i> 결과 {bytes(item.result.blob.size)} {savedSize(item)}</>}
+                원본 {formatBytes(item.file.size)}
+                {item.result && !item.result.maxBytes && <> <i>→</i> 결과 {formatBytes(item.result.blob.size)} {savedSize(item)}</>}
               </span>
               {item.result?.maxBytes !== undefined && <span className="file-meta tabular-nums">
-                {item.result.qualityUsed !== undefined ? `품질 ${item.result.qualityUsed}%로 맞춤` : '최종 용량'}
-                {' · '}{formatResultBytes(item.result.blob.size, item.result.maxBytes)} / 한도 {formatByteLimit(item.result.maxBytes)}
+                {item.result.qualityUsed !== undefined
+                  ? `품질 ${item.result.qualityUsed}%${item.result.qualityReduced ? '로 맞춤' : ''}`
+                  : '최종 용량'}
+                {' · '}{formatBytes(item.result.blob.size, { limit: item.result.maxBytes })} / 한도 {formatBytes(item.result.maxBytes, { exact: true })}
               </span>}
               {item.result && <span className="file-dimensions tabular-nums">{item.result.width} × {item.result.height}px</span>}
+              {item.result?.upscaleFactor !== undefined && item.result.upscaleFactor > 1 && <span className="file-meta tabular-nums">
+                원본보다 {upscaleNumber.format(item.result.upscaleFactor)}배 확대 · 흐릿할 수 있어요
+              </span>}
               {item.error && <span className="file-error">{item.error.message}</span>}
             </div>
             <span className={`status-chip status-${item.status}`}>

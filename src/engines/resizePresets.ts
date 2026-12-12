@@ -1,4 +1,5 @@
 import type { ResizePreset, ResizeSelection, ResizeSpec } from '../types/image.ts'
+import { BYTES_PER_MB, formatBytes } from './byteLimits.ts'
 
 export const marketSource = {
   label: '카페24 규격표',
@@ -11,7 +12,6 @@ const detailSource = {
   url: 'https://support.cafe24.com/hc/ko/articles/7556261977753',
 }
 
-const bytesPerMegabyte = 1_000_000
 const marketFormats = ['jpeg', 'png'] as const
 const marketDefinitions = [
   { id: 'coupang', name: '쿠팡', maxMB: 5, note: '카페24 권장 크기는 500×500px이고, 등록 범위는 100×100~5000×5000px입니다.' },
@@ -33,7 +33,7 @@ export const marketResizePresets = marketDefinitions.map(({ id, name, maxMB, siz
   mode: 'contain',
   width: size,
   height: size,
-  market: { name, formats: marketFormats, maxBytes: maxMB * bytesPerMegabyte, source: marketSource, note },
+  market: { name, formats: marketFormats, maxBytes: maxMB * BYTES_PER_MB, source: marketSource, note },
 }) satisfies ResizePreset)
 
 const detailDefinitions = [
@@ -67,7 +67,7 @@ type SquarePreset = Extract<ResizePreset, { mode: 'contain' }>
 
 export function marketPresetSummary({ label, width, height }: SquarePreset, market: NonNullable<SquarePreset['market']>): string {
   const formats = market.formats.map(format => format === 'jpeg' ? 'JPG' : 'PNG').join('/')
-  return `${label} · ${width}×${height} · ${formats} · ${market.maxBytes / bytesPerMegabyte}MB 이하`
+  return `${label} · ${width}×${height} · ${formats} · ${formatBytes(market.maxBytes, { exact: true })} 이하`
 }
 
 export function createResizeSelection(preset: ResizePreset): ResizeSelection {

@@ -16,7 +16,7 @@ import { processBatch } from './engines/batchProcessor'
 import { createImageArchive } from './engines/imageArchive'
 import { downloadUrl } from './engines/download'
 import { isValidResizeLength } from './engines/resizeEngine'
-import { MIN_TARGET_QUALITY, resolveByteLimit } from './engines/byteLimits'
+import { formatBytes, MIN_TARGET_QUALITY, resolveByteLimit } from './engines/byteLimits'
 import { createResizeSelection, defaultResizePreset, resizePresets, resolveResize } from './engines/resizePresets'
 import type { BatchProgressState, ImageItem, ImageOptions, ImageResult, ResizePreset, ResizeSelection } from './types/image'
 import { faqStructuredData, toolPageForPath, toolPages } from './site/pages'
@@ -42,7 +42,7 @@ export default function App() {
   const [addedCount, setAddedCount] = useState(0)
   const [reconvert, setReconvert] = useState(false)
   const [notice, setNotice] = useState('')
-  const [importNotice, setImportNotice] = useState('')
+  const [importNotices, setImportNotices] = useState<{ name: string; reason: string }[]>([])
   const [announcement, setAnnouncement] = useState('')
   const active = useRef(false)
   const nextFileId = useRef(1)
@@ -164,12 +164,12 @@ export default function App() {
   async function addFiles(files: File[], nextBatch = false) {
     if (!files.length || !begin('adding')) return
     setAddedCount(0)
-    setImportNotice('')
+    setImportNotices([])
     setImportProgress({ checked: 0, total: files.length })
     if (!nextBatch) setProgress(null)
     const newItems: ImageItem[] = []
     let added = 0
-    const skipped: string[] = []
+    const skipped: typeof importNotices = []
     try {
       for (const [index, file] of files.entries()) {
         const format = await inputFormat(file)
@@ -185,7 +185,7 @@ export default function App() {
           }
           if (!mounted.current) return
         }
-        if (reason) skipped.push(`‘${file.name}’ — ${reason}`)
+        if (reason) skipped.push({ name: file.name, reason })
         else {
           const id = String(nextFileId.current++)
           if (nextBatch && added === 0) {
@@ -202,7 +202,7 @@ export default function App() {
         }
         setImportProgress({ checked: index + 1, total: files.length })
       }
-      if (skipped.length) setImportNotice(skipped.join('\n'))
+      if (skipped.length) setImportNotices(skipped)
       setAddedCount(added)
       if (added > 0) setAnnouncement(`${added}장 추가됨`)
     } catch {
@@ -295,7 +295,7 @@ export default function App() {
     setItems([])
     setAddedCount(0)
     setNotice('')
-    setImportNotice('')
+    setImportNotices([])
     setAnnouncement('파일 목록을 비웠습니다.')
     setProgress(null)
     setReconvert(false)
@@ -331,6 +331,17 @@ export default function App() {
           if (single) downloadUrl(urlFor('result:' + id, result.blob), result.filename)
         },
         onFailure: (id, failure) => {
+          if (failure.code === 'target-size') {
+            let advice = '일괄 리사이즈에서 가로·세로를 줄여 보세요.'
+            if (market) {
+              advice = maxBytes !== undefined && maxBytes < market.maxBytes
+                ? `최대 용량을 ${formatBytes(market.maxBytes, { exact: true })}까지 높여 보세요.`
+                : '같은 규격에 사용할 다른 원본을 선택해 보세요.'
+            } else if (editorMode === 'resize') {
+              advice = '리사이즈 규격을 더 작게 설정해 보세요.'
+            }
+            failure = { ...failure, message: `${failure.message} ${advice}` }
+          }
           updateItem(id, { status: 'error', error: failure })
           failed++
           recordProgress()
@@ -407,8 +418,13 @@ export default function App() {
                 void addFiles(files, true)
               }} />
             {operation === 'adding' && <p className="import-progress tabular-nums">미리보기 준비 중 · {importProgress.checked} / {importProgress.total}장</p>}
-            {(importNotice || notice) && <div className="notice" role="alert"><CircleAlert size={17} aria-hidden="true" />
-              <span className="notice-details">{[importNotice, notice].filter(Boolean).join('\n')}</span>
+            {(importNotices.length > 0 || notice) && <div className="notice" role="alert"><CircleAlert size={17} aria-hidden="true" />
+              <div className="notice-details">
+                {importNotices.map(({ name, reason }, index) => <div key={index}>
+                  ‘<span className="file-name">{name}</span>’ — {reason}
+                </div>)}
+                {notice && <div>{notice}</div>}
+              </div>
             </div>}
           </div>
           <SettingsPanel options={options} recommendedFormat={mode === 'resize' ? resizePreset.defaultFormat : 'webp'}

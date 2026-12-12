@@ -32,7 +32,8 @@ export function resizeLayout(sw: number, sh: number, options: ImageOptions) {
   const fit = Math.min(width / sw, height / sh)
   const drawWidth = contain ? Math.max(1, Math.round(sw * fit)) : width
   const drawHeight = contain ? Math.max(1, Math.round(sh * fit)) : height
-  return { width, height, drawWidth, drawHeight, contain }
+  const scale = contain ? fit : spec?.mode === 'height' ? height / sh : width / sw
+  return { width, height, drawWidth, drawHeight, contain, upscaleFactor: scale > 1 ? scale : undefined }
 }
 
 export function renderResize(context: DrawingContext, image: CanvasImageSource, layout: ReturnType<typeof resizeLayout>, options: ImageOptions) {

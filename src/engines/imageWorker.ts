@@ -44,7 +44,7 @@ scope.onmessage = async (event: MessageEvent<WorkerRequest>) => {
         throw new UnsupportedImageEncoding(options.format)
       }
     })
-    reply({ type: 'done', result })
+    reply({ type: 'done', result: { ...result, upscaleFactor: layout.upscaleFactor } })
   } catch (error) {
     if (error instanceof UnsupportedImageEncoding) {
       reply({ type: 'unsupported' })

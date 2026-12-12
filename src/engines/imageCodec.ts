@@ -1,7 +1,7 @@
 import { MAX_IMAGE_DIMENSION, type ExportFormat, type ImageOptions, type ImageResult } from '../types/image'
 import UPNG from 'upng-js'
 import { stripImageMetadata } from './imageMetadata'
-import { formatByteLimit, formatResultBytes, isValidMaxBytes, MIN_TARGET_QUALITY } from './byteLimits'
+import { formatBytes, isValidMaxBytes, MIN_TARGET_QUALITY } from './byteLimits'
 import { ImageProcessingError } from './imageFailure'
 import { encodeToTarget } from './targetSize'
 
@@ -88,12 +88,13 @@ export async function encodeResult(file: File, originalFormat: ExportFormat, opt
 
   const result = await encodeToTarget(format, quality, maxBytes, encode, keepOriginal)
   if ('measuredBytes' in result) {
-    if (format === 'png') throw new ImageProcessingError('settings', 'PNG는 용량 맞춤을 지원하지 않아요. JPEG로 바꿔 보세요')
-    const measured = formatResultBytes(result.measuredBytes, maxBytes)
-    const limit = formatByteLimit(maxBytes)
-    throw new ImageProcessingError('settings', `품질 ${MIN_TARGET_QUALITY}%로도 ${measured}라 한도 ${limit}를 넘어요. 크기를 줄여 보세요.`)
+    if (format === 'png') throw new ImageProcessingError('settings', 'PNG는 용량 맞춤을 지원하지 않아요. JPEG로 바꿔 보세요.')
+    const measured = formatBytes(result.measuredBytes, { limit: maxBytes })
+    const limit = formatBytes(maxBytes, { exact: true })
+    throw new ImageProcessingError('settings', `품질 ${MIN_TARGET_QUALITY}%로도 ${measured}라 한도 ${limit}를 넘어요.`, 'target-size')
   }
-  return { ...result, width, height, filename, maxBytes }
+  const qualityReduced = result.qualityUsed !== undefined && result.qualityUsed < quality
+  return { ...result, width, height, filename, maxBytes, qualityReduced }
 }
 
 export function outputFilename(name: string, format: ExportFormat): string {

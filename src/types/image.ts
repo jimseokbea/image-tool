@@ -58,6 +58,8 @@ export interface ImageResult {
   keptOriginal?: boolean
   maxBytes?: number
   qualityUsed?: number
+  qualityReduced?: boolean
+  upscaleFactor?: number
   blob: Blob
   width: number
   height: number
@@ -66,6 +68,7 @@ export interface ImageResult {
 
 export interface ImageFailure {
   kind: 'file' | 'settings' | 'temporary'
+  code?: 'target-size'
   message: string
 }
 
