@@ -4,6 +4,7 @@ import { ResizeSettings } from './components/ResizeSettings'
 import { SplitWorkspace } from './components/SplitWorkspace'
 import { Header } from './components/Header'
 import { FaqSection } from './components/FaqSection'
+import { MarketGuides } from './components/MarketGuides'
 import { ToolNavigation } from './components/ToolNavigation'
 import { SiteFooter } from './components/SiteFooter'
 import { Dropzone } from './components/Dropzone'
@@ -20,7 +21,7 @@ import { formatBytes, MIN_TARGET_QUALITY, resolveByteLimit } from './engines/byt
 import { createResizeSelection, defaultResizePreset, resizePresets, resolveResize } from './engines/resizePresets'
 import type { BatchProgressState, ImageItem, ImageOptions, ImageResult, ResizePreset, ResizeSelection } from './types/image'
 import { faqStructuredData, toolPageForPath, toolPages } from './site/pages'
-import type { ToolPageId } from './types/site'
+import type { MarketPage, ToolPage, ToolPageId } from './types/site'
 import type { ByteLimitSelection } from './types/byteLimit'
 import type { WebpProbes, WebpSupport } from './types/webp'
 
@@ -29,14 +30,21 @@ type EditorMode = 'compress' | 'resize'
 
 const defaultImageOptions: ImageOptions = { format: 'webp', quality: 80, maxWidth: 0, keepOriginal: true }
 
+function presetForPage(page: ToolPage | MarketPage) {
+  return 'presetId' in page ? resizePresets.find(preset => preset.id === page.presetId) : undefined
+}
+
 export default function App({ webpProbes }: { webpProbes: WebpProbes }) {
-  const [editorMode, setEditorMode] = useState<EditorMode>(() => toolPageForPath(window.location.pathname)?.id === 'resize' ? 'resize' : 'compress')
-  const [splitOpen, setSplitOpen] = useState(() => toolPageForPath(window.location.pathname)?.id === 'split')
+  const [page, setPage] = useState(() => toolPageForPath(window.location.pathname) ?? toolPages.compress)
+  const [editorMode, setEditorMode] = useState<EditorMode>(() => page.id === 'resize' ? 'resize' : 'compress')
   const [items, setItems] = useState<ImageItem[]>([])
   const [compressOptions, setCompressOptions] = useState(defaultImageOptions)
-  const [resizeOptions, setResizeOptions] = useState<ImageOptions>({ ...defaultImageOptions, format: defaultResizePreset.defaultFormat })
-  const [resizeSelection, setResizeSelection] = useState(() => createResizeSelection(defaultResizePreset))
-  const [limits, setLimits] = useState<Record<EditorMode, ByteLimitSelection>>({ compress: 'none', resize: 'none' })
+  const [resizeSelection, setResizeSelection] = useState(() => createResizeSelection(presetForPage(page) ?? defaultResizePreset))
+  const resizePreset = resizePresets.find(({ id }) => id === resizeSelection.presetId) ?? defaultResizePreset
+  const [resizeOptions, setResizeOptions] = useState<ImageOptions>(() => ({ ...defaultImageOptions, format: resizePreset.defaultFormat }))
+  const [limits, setLimits] = useState<Record<EditorMode, ByteLimitSelection>>(() => ({
+    compress: 'none', resize: resizePreset.market?.maxBytes ?? 'none',
+  }))
   const [operation, setOperation] = useState<Operation | null>(null)
   const [progress, setProgress] = useState<BatchProgressState | null>(null)
   const [importProgress, setImportProgress] = useState({ checked: 0, total: 0 })
@@ -53,10 +61,8 @@ export default function App({ webpProbes }: { webpProbes: WebpProbes }) {
   const mounted = useRef(true)
   const batch = useRef<{ cancel: AbortController; dispose: AbortController } | null>(null)
   const ownedUrls = useRef(new Map<string, string>())
-  const mode = splitOpen ? 'split' : editorMode
-  const page = toolPages[mode]
+  const mode = page.id
   const savedOptions = editorMode === 'resize' ? resizeOptions : compressOptions
-  const resizePreset = resizePresets.find(({ id }) => id === resizeSelection.presetId) ?? defaultResizePreset
   const market = editorMode === 'resize' ? resizePreset.market : undefined
   const limit = limits[editorMode]
   const maxBytes = resolveByteLimit(limit, market?.maxBytes)
@@ -89,7 +95,7 @@ export default function App({ webpProbes }: { webpProbes: WebpProbes }) {
       window.location.reload()
       return
     }
-    changeMode(next.id)
+    changePage(next)
   })
 
   useEffect(() => {
@@ -272,12 +278,14 @@ export default function App({ webpProbes }: { webpProbes: WebpProbes }) {
     invalidateResults()
   }
 
-  function changeMode(next: ToolPageId) {
-    if (active.current) return
-    setSplitOpen(next === 'split')
-    if (next === 'split' || next === editorMode) return
-    setEditorMode(next)
-    invalidateResults()
+  function changePage(next: ToolPage | MarketPage) {
+    if (active.current || next.path === page.path) return
+    setPage(next)
+    if (next.id === 'split') return
+    setEditorMode(next.id)
+    const nextPreset = presetForPage(next)
+    if (nextPreset && nextPreset.id !== resizePreset.id) changeResizePreset(nextPreset)
+    else if (next.id !== editorMode) invalidateResults()
   }
 
   function navigate(event: MouseEvent<HTMLAnchorElement>, next: ToolPageId) {
@@ -285,7 +293,7 @@ export default function App({ webpProbes }: { webpProbes: WebpProbes }) {
     event.preventDefault()
     if (next === mode || active.current) return
     window.history.pushState(null, '', toolPages[next].path)
-    changeMode(next)
+    changePage(toolPages[next])
   }
 
   function removeItem(id: string) {
@@ -453,6 +461,7 @@ export default function App({ webpProbes }: { webpProbes: WebpProbes }) {
             onReset={reset} onDownload={downloadItem} onZip={downloadArchive} />
         </div>}
         <p className="sr-only" role="status">{announcement}</p>
+        <MarketGuides page={page} />
         <FaqSection faq={page.faq} />
       </main>
       <SiteFooter currentPath={page.path} />

@@ -1,6 +1,7 @@
-import type { FaqEntry, SitePage, ToolPage, ToolPageId } from '../types/site.ts'
-import { detailResizePresets, marketResizePresets, marketSource } from '../engines/resizePresets.ts'
+import type { FaqEntry, MarketPage, SitePage, ToolPage, ToolPageId } from '../types/site.ts'
+import { detailResizePresets, marketResizePresets } from '../engines/resizePresets.ts'
 import { formatBytes } from '../engines/byteLimits.ts'
+import { marketPages } from './marketPages.ts'
 
 export const defaultSiteOrigin = 'https://image-tool.vngn3373.workers.dev'
 export const shareImage = '/og-image.jpg?v=3'
@@ -65,7 +66,7 @@ export const toolPages: Record<ToolPageId, ToolPage> = {
     faq: [
       {
         question: '마켓별 대표이미지 크기와 최대 용량은 얼마인가요?',
-        answer: `Framekit의 출력 규격은 ${marketResizePresets.map(({ width, height, market }) => `${market.name} ${width}×${height}px(${formatBytes(market.maxBytes, { exact: true })})`).join(', ')}입니다. 괄호 안은 ${marketSource.label}(${marketSource.checkedAt}) 기준의 파일 한 장당 최대 용량입니다.`,
+        answer: `Framekit의 출력 규격은 ${marketResizePresets.map(({ width, height, market }) => `${market.name} ${width}×${height}px(${formatBytes(market.maxBytes, { exact: true })})`).join(', ')}입니다. 괄호 안은 Framekit이 적용하는 파일 한 장당 용량 한도입니다.`,
       },
       {
         question: '대표이미지가 용량 한도를 넘으면 어떻게 되나요?',
@@ -109,9 +110,11 @@ export const toolPages: Record<ToolPageId, ToolPage> = {
   },
 }
 
-export function toolPageForPath(pathname: string): ToolPage | undefined {
+export const allToolPages = [...Object.values(toolPages), ...marketPages]
+
+export function toolPageForPath(pathname: string): ToolPage | MarketPage | undefined {
   const path = pathname.replace(/\/$/, '') || '/'
-  return Object.values(toolPages).find(page => page.path === path)
+  return allToolPages.find(page => page.path === path)
 }
 
 export function faqStructuredData(faq: readonly FaqEntry[]) {

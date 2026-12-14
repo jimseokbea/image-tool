@@ -46,6 +46,17 @@ button:disabled { cursor: default; }
 .faq-section summary { padding: 16px 0; font-size: 15px; font-weight: 600; cursor: pointer; }
 .faq-section summary:focus-visible { outline: 2px solid #3182f6; outline-offset: 2px; }
 .faq-section p { max-width: 74ch; margin-bottom: 16px; color: #56616e; font-size: 14px; line-height: 1.7; }
+.market-guide, .market-guide-links { margin-top: 24px; }
+.market-guide { padding: clamp(16px, 3vw, 24px); border: 1px solid #e5e8ed; border-radius: 14px; background: #fff; }
+.market-guide h2 { margin-bottom: 12px; font-size: 20px; font-weight: 700; }
+.market-guide table { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 14px; }
+.market-guide th, .market-guide td { padding: 10px 8px; border-top: 1px solid #edf0f3; text-align: start; }
+.market-guide th { width: 38%; font-weight: 650; color: #4e5968; }
+.market-guide p { margin-top: 12px; color: #4e5968; font-size: 14px; line-height: 1.65; }
+.market-sources, .market-guide-links ul { display: flex; flex-wrap: wrap; gap: 6px 16px; padding: 0; list-style: none; font-size: 14px; }
+.market-sources { margin-top: 8px; }
+.market-sources a, .market-guide-links a { color: #333d4b; text-decoration: underline; text-underline-offset: 3px; }
+.market-guide-links + .faq-section { margin-top: 24px; }
 .settings-panel { grid-area: settings; }
 .image-list { grid-area: results; min-width: 0; }
 .drop-card { padding: 10px; background: #fff; border: 1px solid #dfe4eb; border-radius: 15px; }

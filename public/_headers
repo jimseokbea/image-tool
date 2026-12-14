@@ -16,6 +16,9 @@
 /resize.html
   Cache-Control: no-cache
 
+/resize/*
+  Cache-Control: no-cache
+
 /split
   Cache-Control: no-cache
 

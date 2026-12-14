@@ -12,6 +12,12 @@ const detailSource = {
   url: 'https://support.cafe24.com/hc/ko/articles/7556261977753',
 }
 
+const lotteonSource = {
+  label: '롯데ON 셀러오피스 상품 이미지 가이드',
+  url: 'https://doc-pub.lotteon.com/sellerguide/attach/P75015337EF22171FEC660B1C46EE5BCB92A83FB9FAA360A4898A37690EE7DCA5/file',
+  checkedAt: '2026-12',
+}
+
 const marketFormats = ['jpeg', 'png'] as const
 const marketDefinitions = [
   { id: 'coupang', name: '쿠팡', maxMB: 5, note: '카페24 권장 크기는 500×500px이고, 등록 범위는 100×100~5000×5000px입니다.' },
@@ -20,12 +26,12 @@ const marketDefinitions = [
   { id: 'gmarket', name: 'G마켓', maxMB: 2, note: '최소 600×600px, 권장 1000×1000px입니다.' },
   { id: 'auction', name: '옥션', maxMB: 2, note: '최소 600×600px, 권장 1000×1000px입니다.' },
   { id: 'ssg', name: 'SSG', maxMB: 5, size: 1200, note: '종합몰·이마트몰 기준 최소 720×720px, 권장 1200×1200px입니다.' },
-  { id: 'lotteon', name: '롯데ON', maxMB: 5, note: '품목별 이미지의 최소·권장 크기는 1000×1000px입니다.' },
+  { id: 'lotteon', name: '롯데ON', maxMB: 5, source: lotteonSource, note: '롯데ON 정사각형 대표이미지는 최소 500×500px이며 1500×1500px까지 권장합니다. 권장 용량은 5MB 이하입니다.' },
   { id: 'kakao', name: '카카오톡스토어', maxMB: 10, note: '정사각형 대표이미지는 최소 375×375px, 권장 750×750px입니다.' },
   { id: 'ably', name: '에이블리', maxMB: 1, note: '최소·권장 크기는 640×640px입니다. 에이블리는 GIF도 받습니다.' },
 ]
 
-export const marketResizePresets = marketDefinitions.map(({ id, name, maxMB, size = 1000, note }) => ({
+export const marketResizePresets = marketDefinitions.map(({ id, name, maxMB, size = 1000, source = marketSource, note }) => ({
   id: `market-${id}`,
   label: `${name} 대표이미지`,
   shopping: true,
@@ -33,7 +39,7 @@ export const marketResizePresets = marketDefinitions.map(({ id, name, maxMB, siz
   mode: 'contain',
   width: size,
   height: size,
-  market: { name, formats: marketFormats, maxBytes: maxMB * BYTES_PER_MB, source: marketSource, note },
+  market: { name, formats: marketFormats, maxBytes: maxMB * BYTES_PER_MB, source, note },
 }) satisfies ResizePreset)
 
 const detailDefinitions = [

@@ -2,14 +2,15 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import type { Plugin } from 'vite'
 import { Header } from '../src/components/Header.tsx'
 import { FaqSection } from '../src/components/FaqSection.tsx'
+import { MarketGuides } from '../src/components/MarketGuides.tsx'
 import { ToolNavigation } from '../src/components/ToolNavigation.tsx'
 import { SiteFooter } from '../src/components/SiteFooter.tsx'
 import { SiteInformation } from '../src/components/SiteInformation.tsx'
 import { infoPageForPath, infoPages, type InfoPage } from '../src/site/infoPages.ts'
-import { defaultSiteOrigin, faqStructuredData, notFoundPage, shareImage, shareImageAlt, toolPageForPath, toolPages } from '../src/site/pages.ts'
-import type { SitePage, ToolPage } from '../src/types/site.ts'
+import { allToolPages, defaultSiteOrigin, faqStructuredData, notFoundPage, shareImage, shareImageAlt, toolPageForPath, toolPages } from '../src/site/pages.ts'
+import type { MarketPage, SitePage, ToolPage } from '../src/types/site.ts'
 
-const pages = [...Object.values(toolPages), ...infoPages]
+const pages = [...allToolPages, ...infoPages]
 
 function siteOrigin() {
   const url = new URL(process.env.FRAMEKIT_SITE_URL || defaultSiteOrigin)
@@ -24,7 +25,7 @@ function structuredData(value: unknown) {
   return { __html: JSON.stringify(value).replace(/</g, '\\u003c') }
 }
 
-function renderPage(html: string, page: SitePage | ToolPage | InfoPage, origin: string) {
+function renderPage(html: string, page: SitePage | ToolPage | MarketPage | InfoPage, origin: string) {
   const tool = 'id' in page ? page : undefined
   const info = 'section' in page ? page : undefined
   const notFound = page === notFoundPage
@@ -63,6 +64,7 @@ function renderPage(html: string, page: SitePage | ToolPage | InfoPage, origin: 
       {info ? <SiteInformation section={info.section} /> : <ToolNavigation current={tool?.id} />}
       {tool && <>
         <noscript>이미지를 처리하려면 브라우저에서 자바스크립트를 켜 주세요.</noscript>
+        <MarketGuides page={tool} />
         <FaqSection faq={tool.faq} />
       </>}
     </main>
