@@ -62,8 +62,12 @@ export const toolPages: Record<ToolPageId, ToolPage> = {
     title: '이미지 일괄 리사이즈·마켓 대표이미지 | Framekit',
     heading: '일괄 리사이즈',
     description: `쿠팡, 스마트스토어 등 ${marketResizePresets.length}개 마켓 대표이미지와 상세페이지 가로폭에 맞춰 여러 이미지의 크기를 한 번에 바꾸세요.`,
-    intro: '판매 채널이나 블로그에 맞는 크기로 여러 장을 한 번에 저장하세요.',
+    intro: '여러 마켓의 대표이미지를 한 번에 만들어 마켓별 폴더로 받거나, 원하는 크기로 일괄 조정하세요.',
     faq: [
+      {
+        question: '사진 한 장을 여러 마켓용으로 만들 수 있나요?',
+        answer: '변환 설정에서 ‘여러 마켓’을 누르고 판매할 마켓을 선택하세요. 변환을 마친 뒤 ‘마켓별 ZIP 다운로드’를 누르면 성공한 이미지가 마켓 이름별 폴더에 담깁니다.',
+      },
       {
         question: '마켓별 대표이미지 크기와 최대 용량은 얼마인가요?',
         answer: `Framekit의 출력 규격은 ${marketResizePresets.map(({ width, height, market }) => `${market.name} ${width}×${height}px(${formatBytes(market.maxBytes, { exact: true })})`).join(', ')}입니다. 괄호 안은 Framekit이 적용하는 파일 한 장당 용량 한도입니다.`,

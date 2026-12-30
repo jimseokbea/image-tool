@@ -48,6 +48,24 @@
 .range-endpoints { display: flex; justify-content: space-between; margin-top: 1px; color: #586575; font-size: 11px; font-variant-numeric: tabular-nums; }
 .setting-help { margin: 8px 0 0; color: #586575; font-size: 12px; line-height: 1.45; }
 .setting-help a { text-decoration: underline; text-underline-offset: 2px; }
+.resize-modes { display: flex; gap: 3px; margin-bottom: 20px; padding: 4px; background: #f2f4f6; border-radius: 10px; }
+.resize-modes button { flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 8px 0; border-radius: 7px; font-size: 13px; font-weight: 600; color: #586575; }
+.resize-modes button[aria-pressed=true] { background: white; color: #1766cb; box-shadow: 0 1px 4px #1b355a1c; }
+.market-picker { position: relative; }
+.market-picker legend { justify-content: start; gap: 7px; }
+.market-picker legend span { color: #1766cb; font-size: 12px; }
+.market-picker .text-button { position: absolute; right: 0; top: -30px; font-size: 12px; }
+.market-choices { display: grid; gap: 5px; }
+.market-choices label { display: flex; align-items: center; gap: 7px; padding: 9px 8px; border: 1px solid #e5e8ed; border-radius: 8px; cursor: pointer; font-size: 12px; font-weight: 600; color: #333d4b; flex-wrap: wrap; }
+.market-choices label:has(:checked) { background: #f1f7ff; border-color: #93bffa; color: #145ab3; }
+.market-choices input { accent-color: #2476e3; width: 15px; height: 15px; }
+.market-choices small { color: #586575; font-size: 11px; font-weight: 450; margin-left: auto; }
+.market-summary { margin-top: 12px; color: #1766cb; font-size: 13px; font-weight: 600; }
+.image-items .market-item { grid-template-columns: 48px minmax(0, 1fr) auto; align-items: start; }
+.market-results li, .market-results button { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.market-results li { justify-content: space-between; padding: 5px 0; color: #4e5968; font-size: 12px; }
+.market-results button { color: #1766cb; }
+.market-results button:hover { text-decoration: underline; }
 .custom-byte-limit { margin-top: 10px; gap: 4px; }
 .custom-byte-limit .setting-help { margin: 0; }
 .settings-panel select { width: 100%; height: 41px; padding: 0 34px 0 11px; appearance: none; border: 1px solid #dfe3e8; border-radius: 8px; background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%236b7684' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 10px center; color: #333d4b; font: inherit; font-size: 13px; outline: none; }

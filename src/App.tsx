@@ -14,12 +14,13 @@ import { SettingsPanel } from './components/SettingsPanel'
 import { createThumbnail, inputFormat } from './engines/imageCompressor'
 import { asImageFailure } from './engines/imageFailure'
 import { processBatch } from './engines/batchProcessor'
+import { groupImages, jobOptions } from './engines/marketBatch'
 import { createImageArchive } from './engines/imageArchive'
 import { downloadUrl } from './engines/download'
 import { isValidResizeLength } from './engines/resizeEngine'
 import { formatBytes, MIN_TARGET_QUALITY, resolveByteLimit } from './engines/byteLimits'
-import { createResizeSelection, defaultResizePreset, resizePresets, resolveResize } from './engines/resizePresets'
-import type { BatchProgressState, ImageItem, ImageOptions, ImageResult, ResizePreset, ResizeSelection } from './types/image'
+import { createResizeSelection, defaultResizePreset, marketFormats, resizePresets, resolveResize } from './engines/resizePresets'
+import type { BatchProgressState, ImageItem, ImageOptions, ImageSource, JobState, ResizePreset, ResizeSelection } from './types/image'
 import { faqStructuredData, toolPageForPath, toolPages } from './site/pages'
 import type { MarketPage, ToolPage, ToolPageId } from './types/site'
 import type { ByteLimitSelection } from './types/byteLimit'
@@ -37,7 +38,14 @@ function presetForPage(page: ToolPage | MarketPage) {
 export default function App({ webpProbes }: { webpProbes: WebpProbes }) {
   const [page, setPage] = useState(() => toolPageForPath(window.location.pathname) ?? toolPages.compress)
   const [editorMode, setEditorMode] = useState<EditorMode>(() => page.id === 'resize' ? 'resize' : 'compress')
-  const [items, setItems] = useState<ImageItem[]>([])
+  const [sources, setSources] = useState<ImageSource[]>([])
+  const [jobStates, setJobStates] = useState<Record<string, JobState>>({})
+  const [selectedMarkets, setSelectedMarkets] = useState<string[] | null>(null)
+  const marketIds = editorMode === 'resize' ? selectedMarkets : null
+  const multiMarket = marketIds !== null
+  const groups = groupImages(sources, marketIds, jobStates)
+  const items = groups.flatMap(group => group.jobs)
+  const completed = items.filter(item => item.result)
   const [compressOptions, setCompressOptions] = useState(defaultImageOptions)
   const [resizeSelection, setResizeSelection] = useState(() => createResizeSelection(presetForPage(page) ?? defaultResizePreset))
   const resizePreset = resizePresets.find(({ id }) => id === resizeSelection.presetId) ?? defaultResizePreset
@@ -63,15 +71,17 @@ export default function App({ webpProbes }: { webpProbes: WebpProbes }) {
   const ownedUrls = useRef(new Map<string, string>())
   const mode = page.id
   const savedOptions = editorMode === 'resize' ? resizeOptions : compressOptions
-  const market = editorMode === 'resize' ? resizePreset.market : undefined
-  const limit = limits[editorMode]
+  const market = editorMode === 'resize' && !multiMarket ? resizePreset.market : undefined
+  const allowedFormats = multiMarket ? marketFormats : market?.formats
+  const limit = multiMarket ? 'none' : limits[editorMode]
   const maxBytes = resolveByteLimit(limit, market?.maxBytes)
-  const format = batchWebp === false && savedOptions.format === 'webp' ? 'jpeg' : savedOptions.format
-  const quality = limit !== 'none' && format !== 'png' ? Math.max(savedOptions.quality, MIN_TARGET_QUALITY) : savedOptions.quality
+  const format = (multiMarket || batchWebp === false) && savedOptions.format === 'webp' ? 'jpeg' : savedOptions.format
+  const quality = (multiMarket || limit !== 'none') && format !== 'png' ? Math.max(savedOptions.quality, MIN_TARGET_QUALITY) : savedOptions.quality
   const options = { ...savedOptions, format, quality }
   const waitingForWebp = format === 'webp' && batchWebp === null
-  const recommendedFormat = batchWebp === false ? 'jpeg' : editorMode === 'resize' ? resizePreset.defaultFormat : 'webp'
-  const validResize = editorMode !== 'resize' || resizePreset.mode !== 'custom' || isValidResizeLength(resizeSelection.pixels)
+  const recommendedFormat = multiMarket || batchWebp === false ? 'jpeg' : editorMode === 'resize' ? resizePreset.defaultFormat : 'webp'
+  const validResize = multiMarket ? marketIds.length > 0
+    : editorMode !== 'resize' || resizePreset.mode !== 'custom' || isValidResizeLength(resizeSelection.pixels)
   const busy = operation !== null
   const resuming = progress?.phase === 'cancelled' && items.some(item => item.status === 'ready')
   const pending = items.filter(item =>
@@ -132,7 +142,7 @@ export default function App({ webpProbes }: { webpProbes: WebpProbes }) {
     function suspendBatch(event: PageTransitionEvent) {
       if (!event.persisted || !batch.current) return
       batch.current.dispose.abort()
-      setItems((previous) => previous.map((item) => item.status === 'processing' ? { ...item, status: 'ready' } : item))
+      clearProcessing()
       setProgress(null)
     }
     window.addEventListener('pagehide', suspendBatch)
@@ -176,8 +186,12 @@ export default function App({ webpProbes }: { webpProbes: WebpProbes }) {
     if (mounted.current) setOperation(null)
   }
 
-  function updateItem(id: string, patch: Partial<ImageItem>) {
-    setItems((previous) => previous.map((item) => item.id === id ? { ...item, ...patch } : item))
+  function updateItem(id: string, state: JobState) {
+    setJobStates(previous => ({ ...previous, [id]: state }))
+  }
+
+  function clearProcessing() {
+    setJobStates(previous => Object.fromEntries(Object.entries(previous).filter(([, state]) => state.status !== 'processing')))
   }
 
   async function addFiles(files: File[], nextBatch = false) {
@@ -186,7 +200,7 @@ export default function App({ webpProbes }: { webpProbes: WebpProbes }) {
     setImportNotices([])
     setImportProgress({ checked: 0, total: files.length })
     if (!nextBatch) setProgress(null)
-    const newItems: ImageItem[] = []
+    const newItems: ImageSource[] = []
     let added = 0
     const skipped: typeof importNotices = []
     try {
@@ -209,14 +223,15 @@ export default function App({ webpProbes }: { webpProbes: WebpProbes }) {
           const id = String(nextFileId.current++)
           if (nextBatch && added === 0) {
             for (const key of ownedUrls.current.keys()) releaseUrl(key)
-            setItems([])
+            setSources([])
+            setJobStates({})
             setProgress(null)
             setReconvert(false)
           }
           const previewUrl = thumbnail ? urlFor('preview:' + id, thumbnail) : undefined
-          const item: ImageItem = { id, file, previewUrl, status: 'ready' }
+          const item = { id, file, previewUrl }
           if (nextBatch) newItems.push(item)
-          setItems((previous) => [...previous, item])
+          setSources((previous) => [...previous, item])
           added++
         }
         setImportProgress({ checked: index + 1, total: files.length })
@@ -230,7 +245,7 @@ export default function App({ webpProbes }: { webpProbes: WebpProbes }) {
       finish()
     }
     if (mounted.current && newItems.length) {
-      await convertItems(newItems, null, newItems.length === 1)
+      await convertItems(groupImages(newItems, marketIds).flatMap(group => group.jobs), null, newItems.length === 1)
     }
   }
 
@@ -239,16 +254,15 @@ export default function App({ webpProbes }: { webpProbes: WebpProbes }) {
     if (items.some((item) => item.result)) setReconvert(true)
     releaseUrl('zip')
     for (const item of items) releaseUrl('result:' + item.id)
-    setItems((previous) => previous.map((item) => (
-      item.status === 'ready' || item.error?.kind === 'file' ? item : { ...item, status: 'ready', error: undefined, result: undefined }
-    )))
+    setJobStates(previous => Object.fromEntries(Object.entries(previous).filter(([, state]) => state.error?.kind === 'file')))
+    setNotice('')
     setAnnouncement('')
   }
 
   function changeOptions(next: ImageOptions) {
     if (active.current) return
     if (next.format === 'webp' && next.format !== options.format && batchWebp !== true) return
-    if (market && !market.formats.some(format => format === next.format)) return
+    if (allowedFormats && !allowedFormats.some(format => format === next.format)) return
     if (next.format === options.format && next.quality === options.quality && next.maxWidth === options.maxWidth && next.keepOriginal === options.keepOriginal) return
     const updated = { ...next, quality: next.quality === options.quality ? savedOptions.quality : next.quality }
     if (editorMode === 'resize') setResizeOptions(updated)
@@ -272,6 +286,12 @@ export default function App({ webpProbes }: { webpProbes: WebpProbes }) {
     invalidateResults()
   }
 
+  function changeMarkets(ids: string[] | null) {
+    if (active.current) return
+    setSelectedMarkets(ids)
+    invalidateResults()
+  }
+
   function changeResizeSelection(next: ResizeSelection) {
     if (active.current) return
     setResizeSelection(next)
@@ -284,7 +304,9 @@ export default function App({ webpProbes }: { webpProbes: WebpProbes }) {
     if (next.id === 'split') return
     setEditorMode(next.id)
     const nextPreset = presetForPage(next)
+    if (nextPreset) setSelectedMarkets(null)
     if (nextPreset && nextPreset.id !== resizePreset.id) changeResizePreset(nextPreset)
+    else if (nextPreset && multiMarket) invalidateResults()
     else if (next.id !== editorMode) invalidateResults()
   }
 
@@ -299,11 +321,17 @@ export default function App({ webpProbes }: { webpProbes: WebpProbes }) {
   function removeItem(id: string) {
     if (active.current) return
     releaseUrl('preview:' + id)
-    releaseUrl('result:' + id)
+    const jobs = groups.find(group => group.source.id === id)?.jobs ?? []
+    for (const job of jobs) releaseUrl('result:' + job.id)
     releaseUrl('zip')
-    setItems((previous) => previous.filter((item) => item.id !== id))
+    setSources(previous => previous.filter(source => source.id !== id))
+    setJobStates(previous => {
+      const next = { ...previous }
+      for (const job of jobs) delete next[job.id]
+      return next
+    })
     setProgress(null)
-    if (items.length === 1) {
+    if (sources.length === 1) {
       setReconvert(false)
       setAddedCount(0)
     }
@@ -314,7 +342,8 @@ export default function App({ webpProbes }: { webpProbes: WebpProbes }) {
   function reset() {
     if (active.current) return
     for (const key of ownedUrls.current.keys()) releaseUrl(key)
-    setItems([])
+    setSources([])
+    setJobStates({})
     setAddedCount(0)
     setNotice('')
     setImportNotices([])
@@ -326,13 +355,13 @@ export default function App({ webpProbes }: { webpProbes: WebpProbes }) {
   async function convertItems(pending: ImageItem[], previous: BatchProgressState | null, single: boolean) {
     if (!pending.length || !validResize || maxBytes === null || waitingForWebp || !begin('converting')) return
     const batchOptions: ImageOptions = { ...options, maxBytes }
-    if (editorMode === 'resize') batchOptions.resize = resolveResize(resizePreset, resizeSelection)
+    if (editorMode === 'resize' && !multiMarket) batchOptions.resize = resolveResize(resizePreset, resizeSelection)
     const run = { cancel: new AbortController(), dispose: new AbortController() }
-    if (pending.some((item) => item.status === 'error')) {
-      const retryIds = new Set(pending.map((item) => item.id))
-      setItems((previous) => previous.map((item) => retryIds.has(item.id) && item.status === 'error'
-        ? { ...item, status: 'ready', error: undefined } : item))
-    }
+    setJobStates(previous => {
+      const next = { ...previous }
+      for (const job of pending) delete next[job.id]
+      return next
+    })
     batch.current = run
     const total = previous?.total ?? pending.length
     let succeeded = previous?.succeeded ?? 0
@@ -342,7 +371,8 @@ export default function App({ webpProbes }: { webpProbes: WebpProbes }) {
     setReconvert(false)
     publish('running')
     try {
-      await processBatch(pending, batchOptions, {
+      const jobs = pending.map(item => ({ id: item.id, file: item.file, options: jobOptions(item, batchOptions) }))
+      await processBatch(jobs, {
         signal: run.cancel.signal,
         disposeSignal: run.dispose.signal,
         onStart: (id) => updateItem(id, { status: 'processing', error: undefined }),
@@ -350,12 +380,14 @@ export default function App({ webpProbes }: { webpProbes: WebpProbes }) {
           updateItem(id, { status: 'done', result })
           succeeded++
           recordProgress()
-          if (single) downloadUrl(urlFor('result:' + id, result.blob), result.filename)
+          if (single && !multiMarket) downloadUrl(urlFor('result:' + id, result.blob), result.filename)
         },
         onFailure: (id, failure) => {
           if (failure.code === 'target-size') {
             let advice = '일괄 리사이즈에서 가로·세로를 줄여 보세요.'
-            if (market) {
+            if (multiMarket) {
+              advice = format === 'png' ? 'JPEG로 바꿔 보세요.' : '다른 원본을 선택해 보세요.'
+            } else if (market) {
               advice = maxBytes !== undefined && maxBytes < market.maxBytes
                 ? `최대 용량을 ${formatBytes(market.maxBytes, { exact: true })}까지 높여 보세요.`
                 : '같은 규격에 사용할 다른 원본을 선택해 보세요.'
@@ -376,7 +408,7 @@ export default function App({ webpProbes }: { webpProbes: WebpProbes }) {
       }
     } catch {
       if (!run.dispose.signal.aborted) {
-        setItems((previous) => previous.map((item) => item.status === 'processing' ? { ...item, status: 'ready' } : item))
+        clearProcessing()
         setNotice('변환이 중단되었습니다. 남은 파일을 다시 변환해 주세요.')
         setProgress(null)
       }
@@ -397,13 +429,13 @@ export default function App({ webpProbes }: { webpProbes: WebpProbes }) {
   }
 
   async function downloadArchive() {
-    const results = items.map((item) => item.result).filter((result): result is ImageResult => !!result)
-    if (results.length < 2 || !begin('zipping')) return
+    const results = items.flatMap(item => item.result ? [{ ...item.result, folder: item.target?.name }] : [])
+    if (results.length < (multiMarket ? 1 : 2) || !begin('zipping')) return
     try {
       const zip = await createImageArchive(results)
       if (!mounted.current) return
       releaseUrl('zip')
-      downloadUrl(urlFor('zip', zip), '변환된 이미지.zip')
+      downloadUrl(urlFor('zip', zip), multiMarket ? '마켓별 대표이미지.zip' : '변환된 이미지.zip')
       setAnnouncement('ZIP 파일을 다운로드했습니다.')
     } catch {
       if (mounted.current) setNotice('ZIP 파일을 만들 수 없습니다. 개별 다운로드를 이용해 주세요.')
@@ -424,10 +456,9 @@ export default function App({ webpProbes }: { webpProbes: WebpProbes }) {
         {mode === 'split' ? <SplitWorkspace webpSupport={splitWebp} /> : <div className="workbench-grid">
           <div className="upload-area">
             {progress && <BatchProgress progress={progress} onCancel={cancelBatch}
-              resultCount={items.filter((item) => item.result).length} busy={busy} zipping={operation === 'zipping'}
+              resultCount={completed.length} multiMarket={multiMarket} busy={busy} zipping={operation === 'zipping'}
               onDownload={() => {
-                const results = items.filter((item) => item.result)
-                if (results.length === 1) downloadItem(results[0].id)
+                if (!multiMarket && completed.length === 1) downloadItem(completed[0].id)
                 else void downloadArchive()
               }}
               onNext={() => nextPicker.current?.click()} />}
@@ -450,14 +481,15 @@ export default function App({ webpProbes }: { webpProbes: WebpProbes }) {
             </div>}
           </div>
           <SettingsPanel options={options} recommendedFormat={recommendedFormat} webpSupport={batchWebp}
-            limit={limit} marketMax={market?.maxBytes} allowedFormats={market?.formats} onLimitChange={changeLimit}
+            limit={limit} marketMax={market?.maxBytes} allowedFormats={allowedFormats} multiMarket={multiMarket} onLimitChange={changeLimit}
             onChange={changeOptions} onConvert={() => convertItems(pending, resuming ? progress : null, items.length === 1)} busy={busy}
             converting={operation === 'converting'} count={pending.length} actionLabel={actionLabel}
             canConvert={pending.length > 0 && validResize && maxBytes !== null && !waitingForWebp}>
             {mode === 'resize' && <ResizeSettings preset={resizePreset} value={resizeSelection} disabled={busy}
+              marketIds={marketIds} onMarketsChange={changeMarkets} sourceCount={sources.length}
               onPresetChange={changeResizePreset} onChange={changeResizeSelection} />}
           </SettingsPanel>
-          <ImageList items={items} busy={busy} zipping={operation === 'zipping'} onRemove={removeItem}
+          <ImageList groups={groups} multiMarket={multiMarket} busy={busy} zipping={operation === 'zipping'} onRemove={removeItem}
             onReset={reset} onDownload={downloadItem} onZip={downloadArchive} />
         </div>}
         <p className="sr-only" role="status">{announcement}</p>

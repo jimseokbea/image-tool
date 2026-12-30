@@ -16,6 +16,7 @@ export interface SettingsPanelProps {
   webpSupport: WebpSupport
   limit: ByteLimitSelection
   marketMax?: number
+  multiMarket: boolean
   onLimitChange: (next: ByteLimitSelection) => void
   onChange: (options: ImageOptions) => void
   onConvert: () => void
@@ -26,9 +27,9 @@ export interface SettingsPanelProps {
   canConvert: boolean
 }
 
-export function SettingsPanel({ children, options, recommendedFormat = 'webp', allowedFormats, webpSupport, limit, marketMax,
+export function SettingsPanel({ children, options, recommendedFormat = 'webp', allowedFormats, webpSupport, limit, marketMax, multiMarket,
   onLimitChange, onChange, onConvert, busy, converting, count, actionLabel, canConvert }: SettingsPanelProps) {
-  const minQuality = limit !== 'none' && options.format !== 'png' ? MIN_TARGET_QUALITY : 10
+  const minQuality = (multiMarket || limit !== 'none') && options.format !== 'png' ? MIN_TARGET_QUALITY : 10
   const update = <K extends keyof ImageOptions>(key: K, value: ImageOptions[K]) => onChange({ ...options, [key]: value })
 
   return (
@@ -39,7 +40,7 @@ export function SettingsPanel({ children, options, recommendedFormat = 'webp', a
       {children}
       <FormatOptions format={options.format} recommended={recommendedFormat} allowedFormats={allowedFormats}
         webpSupport={webpSupport} disabled={busy} onChange={value => update('format', value)} />
-      <ByteLimitSettings selection={limit} marketMax={marketMax} disabled={busy} onChange={onLimitChange} />
+      {!multiMarket && <ByteLimitSettings selection={limit} marketMax={marketMax} disabled={busy} onChange={onLimitChange} />}
 
       <div className="setting-group quality-group">
         <div className="setting-label">
@@ -74,11 +75,11 @@ export function SettingsPanel({ children, options, recommendedFormat = 'webp', a
       </div>}
 
       <div className="setting-group">
-        <label className="flex items-center gap-2 text-sm">
+        {!multiMarket && <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" checked={options.keepOriginal} disabled={busy} className="accent-brand"
             aria-describedby="metadata-note" onChange={(event) => update('keepOriginal', event.target.checked)} />
           원본보다 커지면 원본 유지
-        </label>
+        </label>}
         <p id="metadata-note" className="setting-help">사진 속 위치정보(GPS)는 자동으로 지워져요.</p>
       </div>
       <button type="button" className={`convert-button${count > 0 || converting ? ' mobile-convert-action' : ''}`}

@@ -3,7 +3,7 @@ import { asImageFailure } from './imageFailure'
 import type { ImageFailure, ImageOptions, ImageResult } from '../types/image'
 import type { WorkerReply, WorkerRequest } from './workerProtocol'
 
-type Job = { id: string; file: File }
+type Job = { id: string; file: File; options: ImageOptions }
 interface Controls {
   signal: AbortSignal
   disposeSignal: AbortSignal
@@ -12,7 +12,7 @@ interface Controls {
   onFailure(id: string, failure: ImageFailure): void
 }
 
-export async function processBatch(jobs: readonly Job[], options: ImageOptions, controls: Controls) {
+export async function processBatch(jobs: readonly Job[], controls: Controls) {
   let cursor = 0
   let fallback = false
   const retries: Job[] = []
@@ -74,7 +74,7 @@ export async function processBatch(jobs: readonly Job[], options: ImageOptions, 
       while (!fallback) {
         const job = take()
         if (!job) break
-        const reply = await receive({ file: job.file, options })
+        const reply = await receive({ file: job.file, options: job.options })
         if (disposeSignal.aborted) break
         if (reply.type === 'done') controls.onSuccess(job.id, reply.result)
         else if (reply.type === 'error') controls.onFailure(job.id, reply.failure)
@@ -91,7 +91,7 @@ export async function processBatch(jobs: readonly Job[], options: ImageOptions, 
 
   if (typeof Worker !== 'undefined' && typeof OffscreenCanvas !== 'undefined') {
     // Palette quantization needs several RGBA buffers per photo.
-    const limit = options.format === 'png' ? 1 : 3
+    const limit = jobs.some(job => job.options.format === 'png') ? 1 : 3
     await Promise.all(Array.from({ length: Math.min(limit, jobs.length) }, lane))
   } else if (jobs.length && !signal.aborted) {
     switchToFallback('이 브라우저는 Worker 또는 OffscreenCanvas를 지원하지 않습니다.')
@@ -102,7 +102,7 @@ export async function processBatch(jobs: readonly Job[], options: ImageOptions, 
     if (!job) break
     let result: ImageResult
     try {
-      result = await compressImage(job.file, options)
+      result = await compressImage(job.file, job.options)
     } catch (error) {
       if (!disposeSignal.aborted) controls.onFailure(job.id, asImageFailure(error))
       continue

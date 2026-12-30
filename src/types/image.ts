@@ -72,13 +72,25 @@ export interface ImageFailure {
   message: string
 }
 
-export interface ImageItem {
+export interface ImageSource {
   id: string
   file: File
   previewUrl?: string
+}
+
+export interface JobState {
   status: 'ready' | 'processing' | 'done' | 'error'
   result?: ImageResult
   error?: ImageFailure
+}
+
+export interface ImageItem extends ImageSource, JobState {
+  target?: { name: string; width: number; height: number; maxBytes: number }
+}
+
+export interface ImageGroup {
+  source: ImageSource
+  jobs: ImageItem[]
 }
 
 export interface BatchProgressState {

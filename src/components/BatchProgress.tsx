@@ -5,13 +5,14 @@ export interface BatchProgressProps {
   progress: BatchProgressState
   onCancel: () => void
   resultCount: number
+  multiMarket: boolean
   busy: boolean
   zipping: boolean
   onDownload: () => void
   onNext: () => void
 }
 
-export function BatchProgress({ progress, onCancel, resultCount, busy, zipping, onDownload, onNext }: BatchProgressProps) {
+export function BatchProgress({ progress, onCancel, resultCount, multiMarket, busy, zipping, onDownload, onNext }: BatchProgressProps) {
   const settled = progress.succeeded + progress.failed
   const remaining = Math.max(progress.total - settled, 0)
   const percentage = progress.total ? Math.round((settled / progress.total) * 100) : 0
@@ -33,7 +34,7 @@ export function BatchProgress({ progress, onCancel, resultCount, busy, zipping, 
         {!isRunning && !isCancelling && resultCount > 0 && (
           <div className="batch-actions">
             <button type="button" className="save-batch" disabled={busy} onClick={onDownload}>
-              {zipping ? 'ZIP 만드는 중…' : resultCount > 1 ? '전체 ZIP 다운로드' : '파일 다운로드'}
+              {zipping ? 'ZIP 만드는 중…' : multiMarket ? '마켓별 ZIP 다운로드' : resultCount > 1 ? '전체 ZIP 다운로드' : '파일 다운로드'}
             </button>
             {progress.phase === 'finished' && <button type="button" className="cancel-button" disabled={busy} onClick={onNext}>다음 이미지 변환</button>}
           </div>

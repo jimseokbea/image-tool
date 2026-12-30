@@ -18,7 +18,7 @@ const lotteonSource = {
   checkedAt: '2026-12',
 }
 
-const marketFormats = ['jpeg', 'png'] as const
+export const marketFormats = ['jpeg', 'png'] as const
 const marketDefinitions = [
   { id: 'coupang', name: '쿠팡', maxMB: 5, note: '카페24 권장 크기는 500×500px이고, 등록 범위는 100×100~5000×5000px입니다.' },
   { id: 'smartstore', name: '스마트스토어', maxMB: 20, note: '최소 크기는 600×600px입니다. 카페24 규격표에는 BMP와 GIF도 등록 가능 포맷으로 안내되어 있습니다.' },

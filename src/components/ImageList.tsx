@@ -1,10 +1,11 @@
 import { Archive, Check, Download, Image as ImageIcon, LoaderCircle, Trash2, X } from 'lucide-react'
-import type { ImageItem } from '../types/image'
+import type { ImageGroup, ImageItem } from '../types/image'
 import { formatBytes } from '../engines/byteLimits'
 import './panels.css'
 
 export interface ImageListProps {
-  items: ImageItem[]
+  groups: ImageGroup[]
+  multiMarket: boolean
   busy: boolean
   zipping: boolean
   onRemove: (id: string) => void
@@ -24,15 +25,33 @@ function savedSize(item: ImageItem) {
   return <span className={delta > 0 ? 'size-delta is-larger' : 'size-delta'}>{delta > 0 ? `+${formattedPercentage}% 증가` : `${formattedPercentage}% 절약`}</span>
 }
 
-export function ImageList({ items, busy, zipping, onRemove, onReset, onDownload, onZip }: ImageListProps) {
-  const completed = items.filter((item) => item.status === 'done')
+export function ImageList({ groups, multiMarket, busy, zipping, onRemove, onReset, onDownload, onZip }: ImageListProps) {
+  const completed = groups.flatMap(group => group.jobs).filter((item) => item.status === 'done')
   return (
     <section className="panel image-list" aria-label="파일 목록">
-      <div className="panel-heading panel-heading-actions"><div><span className="heading-icon"><ImageIcon /></span><h2>파일 목록</h2><span className="item-count">{items.length}</span></div>{items.length > 0 && <button className="text-button" type="button" onClick={onReset} disabled={busy}>전체 삭제</button>}</div>
+      <div className="panel-heading panel-heading-actions"><div><span className="heading-icon"><ImageIcon /></span><h2>파일 목록</h2><span className="item-count">{groups.length}</span></div>{groups.length > 0 && <button className="text-button" type="button" onClick={onReset} disabled={busy}>전체 삭제</button>}</div>
       <div className="panel-divider" />
-      {items.length === 0 ? <div className="empty-list"><ImageIcon /><strong>아직 추가된 이미지가 없습니다</strong><span>이미지를 끌어다 놓거나 파일을 선택해 주세요.</span></div> : <>
+      {groups.length === 0 ? <div className="empty-list"><ImageIcon /><strong>아직 추가된 이미지가 없습니다</strong><span>이미지를 끌어다 놓거나 파일을 선택해 주세요.</span></div> : <>
         <ul className="image-items">
-          {items.map((item) => <li className="image-item" key={item.id}>
+          {multiMarket ? groups.map(({ source, jobs }) => <li className="image-item market-item" key={source.id}>
+            {source.previewUrl ? <img className="file-thumbnail" src={source.previewUrl} alt="" loading="lazy" />
+              : <span className="file-thumbnail file-thumbnail-placeholder"><ImageIcon /></span>}
+            <div className="file-detail">
+              <strong className="file-name">{source.file.name}</strong>
+              <span className="file-meta">원본 {formatBytes(source.file.size)}</span>
+              <ul className="market-results">
+                {jobs.map(job => <li key={job.id}>
+                  <span>{job.target?.name}</span>
+                  {job.result ? <button type="button" onClick={() => onDownload(job.id)}
+                    aria-label={`${source.file.name} ${job.target?.name} 다운로드`}>
+                    {job.result.width}×{job.result.height} · {formatBytes(job.result.blob.size)} <Download size={13} />
+                  </button> : <span className={job.error ? 'file-error' : 'file-meta'}>{job.error?.message ?? statusText[job.status]}</span>}
+                </li>)}
+              </ul>
+            </div>
+            <div className="item-actions"><button type="button" className="icon-button" aria-label={`${source.file.name} 삭제`}
+              onClick={() => onRemove(source.id)} disabled={busy}><Trash2 /></button></div>
+          </li>) : groups.map(({ jobs: [item] }) => <li className="image-item" key={item.id}>
             {item.previewUrl ? <img className="file-thumbnail" src={item.previewUrl} alt="" loading="lazy" decoding="async" /> : <span className="file-thumbnail file-thumbnail-placeholder" role="img" aria-label={`${item.file.name} 미리보기 없음`}><ImageIcon /></span>}
             <div className="file-detail">
               <strong className="file-name" title={item.file.name}>{item.file.name}</strong>
@@ -61,7 +80,7 @@ export function ImageList({ items, busy, zipping, onRemove, onReset, onDownload,
             </div>
           </li>)}
         </ul>
-        {completed.length >= 2 && <button type="button" className="zip-button" onClick={onZip} disabled={zipping || busy}><Archive />{zipping ? 'ZIP 파일 생성 중…' : '전체 ZIP 다운로드'}<span>{completed.length}</span></button>}
+        {completed.length >= (multiMarket ? 1 : 2) && <button type="button" className="zip-button" onClick={onZip} disabled={zipping || busy}><Archive />{zipping ? 'ZIP 파일 생성 중…' : multiMarket ? '마켓별 ZIP 다운로드' : '전체 ZIP 다운로드'}<span>{completed.length}</span></button>}
       </>}
     </section>
   )
