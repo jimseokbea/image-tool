@@ -1,6 +1,10 @@
 import type { ImageGroup, ImageItem, ImageOptions, ImageSource, JobState } from '../types/image.ts'
 import { marketResizePresets } from './resizePresets.ts'
 
+export function initialMarketIds(first = 'market-coupang') {
+  return [first, first === 'market-smartstore' ? 'market-coupang' : 'market-smartstore']
+}
+
 // A null selection means the ordinary, single-output workflow. An empty selection
 // keeps the originals visible while the user chooses new markets.
 export function groupImages(sources: ImageSource[], marketIds: string[] | null,

@@ -14,14 +14,14 @@ import { SettingsPanel } from './components/SettingsPanel'
 import { createThumbnail, inputFormat } from './engines/imageCompressor'
 import { asImageFailure } from './engines/imageFailure'
 import { processBatch } from './engines/batchProcessor'
-import { groupImages, jobOptions } from './engines/marketBatch'
+import { groupImages, initialMarketIds, jobOptions } from './engines/marketBatch'
 import { createImageArchive } from './engines/imageArchive'
 import { downloadUrl } from './engines/download'
 import { isValidResizeLength } from './engines/resizeEngine'
 import { formatBytes, MIN_TARGET_QUALITY, resolveByteLimit } from './engines/byteLimits'
 import { createResizeSelection, defaultResizePreset, marketFormats, resizePresets, resolveResize } from './engines/resizePresets'
 import type { BatchProgressState, ImageItem, ImageOptions, ImageSource, JobState, ResizePreset, ResizeSelection } from './types/image'
-import { faqStructuredData, toolPageForPath, toolPages } from './site/pages'
+import { appStructuredData, faqStructuredData, multiMarketPage, toolPageForPath, toolPages } from './site/pages'
 import type { MarketPage, ToolPage, ToolPageId } from './types/site'
 import type { ByteLimitSelection } from './types/byteLimit'
 import type { WebpProbes, WebpSupport } from './types/webp'
@@ -40,7 +40,8 @@ export default function App({ webpProbes }: { webpProbes: WebpProbes }) {
   const [editorMode, setEditorMode] = useState<EditorMode>(() => page.id === 'resize' ? 'resize' : 'compress')
   const [sources, setSources] = useState<ImageSource[]>([])
   const [jobStates, setJobStates] = useState<Record<string, JobState>>({})
-  const [selectedMarkets, setSelectedMarkets] = useState<string[] | null>(null)
+  const [selectedMarkets, setSelectedMarkets] = useState<string[] | null>(() =>
+    page.path === multiMarketPage.path ? initialMarketIds() : null)
   const marketIds = editorMode === 'resize' ? selectedMarkets : null
   const multiMarket = marketIds !== null
   const groups = groupImages(sources, marketIds, jobStates)
@@ -128,6 +129,8 @@ export default function App({ webpProbes }: { webpProbes: WebpProbes }) {
       'meta[name="twitter:title"]': page.title,
       'meta[name="twitter:description"]': page.description,
     })) document.querySelector(property)?.setAttribute('content', content)
+    const app = document.getElementById('app-data')
+    if (app) app.textContent = JSON.stringify(appStructuredData(page, address))
     const faq = document.getElementById('faq-data')
     if (faq) faq.textContent = JSON.stringify(faqStructuredData(page.faq))
   }, [page])
@@ -288,6 +291,11 @@ export default function App({ webpProbes }: { webpProbes: WebpProbes }) {
 
   function changeMarkets(ids: string[] | null) {
     if (active.current) return
+    const next = ids === null ? toolPages.resize : multiMarketPage
+    if (next.path !== page.path) {
+      window.history.pushState(null, '', next.path)
+      setPage(next)
+    }
     setSelectedMarkets(ids)
     invalidateResults()
   }
@@ -304,16 +312,16 @@ export default function App({ webpProbes }: { webpProbes: WebpProbes }) {
     if (next.id === 'split') return
     setEditorMode(next.id)
     const nextPreset = presetForPage(next)
-    if (nextPreset) setSelectedMarkets(null)
+    const nextMulti = next.path === multiMarketPage.path
+    if (next.id === 'resize') setSelectedMarkets(nextMulti ? selectedMarkets ?? initialMarketIds() : null)
     if (nextPreset && nextPreset.id !== resizePreset.id) changeResizePreset(nextPreset)
-    else if (nextPreset && multiMarket) invalidateResults()
-    else if (next.id !== editorMode) invalidateResults()
+    else if (nextMulti !== multiMarket || next.id !== editorMode) invalidateResults()
   }
 
   function navigate(event: MouseEvent<HTMLAnchorElement>, next: ToolPageId) {
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
     event.preventDefault()
-    if (next === mode || active.current) return
+    if (toolPages[next].path === page.path || active.current) return
     window.history.pushState(null, '', toolPages[next].path)
     changePage(toolPages[next])
   }

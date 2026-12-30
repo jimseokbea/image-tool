@@ -1,5 +1,6 @@
 import { isValidResizeLength } from '../engines/resizeEngine'
 import { formatBytes } from '../engines/byteLimits'
+import { initialMarketIds } from '../engines/marketBatch'
 import { Folders } from 'lucide-react'
 import { marketPresetSummary, marketResizePresets, otherResizePresets, resizePresets } from '../engines/resizePresets'
 import { MAX_IMAGE_DIMENSION, type ResizePreset, type ResizeSelection } from '../types/image'
@@ -17,13 +18,11 @@ interface Props {
 
 export function ResizeSettings({ preset, value, disabled, onPresetChange, onChange, marketIds, onMarketsChange, sourceCount }: Props) {
   const allIds = marketResizePresets.map(({ id }) => id)
-  const firstMarket = preset.market ? preset.id : 'market-coupang'
-  const defaults = [firstMarket, firstMarket === 'market-smartstore' ? 'market-coupang' : 'market-smartstore']
   const allSelected = marketIds?.length === allIds.length
   return <>
     <fieldset className="resize-modes" disabled={disabled} aria-label="리사이즈 방식">
       <button type="button" aria-pressed={!marketIds} onClick={() => marketIds && onMarketsChange(null)}>단일 규격</button>
-      <button type="button" aria-pressed={!!marketIds} onClick={() => !marketIds && onMarketsChange(defaults)}>
+      <button type="button" aria-pressed={!!marketIds} onClick={() => !marketIds && onMarketsChange(initialMarketIds(preset.market ? preset.id : undefined))}>
         <Folders size={15} aria-hidden="true" />여러 마켓
       </button>
     </fieldset>

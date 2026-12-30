@@ -7,7 +7,7 @@ import { ToolNavigation } from '../src/components/ToolNavigation.tsx'
 import { SiteFooter } from '../src/components/SiteFooter.tsx'
 import { SiteInformation } from '../src/components/SiteInformation.tsx'
 import { infoPageForPath, infoPages, type InfoPage } from '../src/site/infoPages.ts'
-import { allToolPages, defaultSiteOrigin, faqStructuredData, notFoundPage, shareImage, shareImageAlt, toolPageForPath, toolPages } from '../src/site/pages.ts'
+import { allToolPages, appStructuredData, defaultSiteOrigin, faqStructuredData, notFoundPage, shareImage, shareImageAlt, toolPageForPath, toolPages } from '../src/site/pages.ts'
 import type { MarketPage, SitePage, ToolPage } from '../src/types/site.ts'
 
 const pages = [...allToolPages, ...infoPages]
@@ -44,17 +44,7 @@ function renderPage(html: string, page: SitePage | ToolPage | MarketPage | InfoP
     <meta name="twitter:title" content={page.title} />
     <meta name="twitter:description" content={page.description} />
     <meta name="twitter:image" content={new URL(shareImage, origin).href} />
-    {tool && <script type="application/ld+json" id="app-data" dangerouslySetInnerHTML={structuredData({
-      '@context': 'https://schema.org',
-      '@type': 'WebApplication',
-      name: page.heading,
-      url: address,
-      description: page.description,
-      applicationCategory: 'MultimediaApplication',
-      operatingSystem: 'Web',
-      inLanguage: 'ko',
-      offers: { '@type': 'Offer', price: '0', priceCurrency: 'KRW' },
-    })} />}
+    {tool && <script type="application/ld+json" id="app-data" dangerouslySetInnerHTML={structuredData(appStructuredData(tool, address))} />}
     {tool && <script type="application/ld+json" id="faq-data" dangerouslySetInnerHTML={structuredData(faqStructuredData(tool.faq))} />}
   </>)
   const content = renderToStaticMarkup(<>

@@ -1,13 +1,13 @@
 import { publicIdentity } from '../site/identity.ts'
-import { toolPages } from '../site/pages.ts'
+import { multiMarketPage, toolPages } from '../site/pages.ts'
 
 export function SiteFooter({ currentPath }: { currentPath?: string }) {
   return <footer className="site-footer">
     <div className="site-footer-inner">
       <a className="site-footer-brand" href="/">Framekit</a>
       <nav aria-label="사이트 정보">
-        {Object.values(toolPages).map(({ id, label, path }) => (
-          <a key={id} href={path} aria-current={currentPath === path ? 'page' : undefined}>{label}</a>
+        {[...Object.values(toolPages), multiMarketPage].map(({ label, path }) => (
+          <a key={path} href={path} aria-current={currentPath === path ? 'page' : undefined}>{label}</a>
         ))}
         <a href="/about" aria-current={currentPath === '/about' ? 'page' : undefined}>소개</a>
         <a href="/privacy" aria-current={currentPath === '/privacy' ? 'page' : undefined}>개인정보처리방침</a>

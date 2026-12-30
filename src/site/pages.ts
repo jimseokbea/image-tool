@@ -114,11 +114,54 @@ export const toolPages: Record<ToolPageId, ToolPage> = {
   },
 }
 
-export const allToolPages = [...Object.values(toolPages), ...marketPages]
+export const multiMarketPage: ToolPage = {
+  id: 'resize',
+  path: '/resize/multi-market',
+  label: '여러 마켓 일괄 변환',
+  title: '쿠팡·스마트스토어 등 여러 마켓 대표이미지 일괄 변환 | Framekit',
+  heading: '여러 마켓 대표이미지 일괄 변환',
+  description: `상품 사진을 쿠팡, 스마트스토어, 11번가 등 ${marketResizePresets.length}개 마켓의 대표이미지로 한 번에 변환하세요. 크기와 용량 한도를 자동 적용하고 마켓별 폴더로 나눈 ZIP을 무료로 받으세요.`,
+  intro: '상품 사진을 한 번만 추가하세요. 판매할 마켓을 고르면 크기와 용량을 맞춰 마켓별 폴더에 담아 드립니다.',
+  faq: [
+    {
+      question: '쿠팡과 스마트스토어에 같은 사진을 쓸 수 있나요?',
+      answer: '네. 두 마켓을 선택하면 사진 한 장에서 각각 1000×1000px 대표이미지를 만듭니다. 원본 비율을 유지하고 남는 공간은 흰색으로 채웁니다. 상품이나 배경, 문구가 각 마켓의 정책에 맞는지는 등록 전에 확인하세요.',
+    },
+    {
+      question: '이미지 파일은 어떤 형식으로 저장되나요?',
+      answer: 'JPG, PNG, WebP 원본을 넣고 출력은 JPEG 또는 PNG로 선택하세요. JPEG는 용량 한도를 맞추기 위해 필요하면 품질을 40%까지 낮춥니다. PNG가 너무 크면 JPEG로 바꿔 보세요.',
+    },
+    {
+      question: '여러 사진의 이름이 같으면 덮어쓰나요?',
+      answer: '같은 마켓 폴더 안에서만 상품.jpg, 상품 (1).jpg처럼 번호를 붙입니다. 서로 다른 마켓 폴더에서는 원래 이름을 그대로 쓸 수 있습니다.',
+    },
+    {
+      question: '일부 마켓에서 변환이 실패해도 ZIP을 받을 수 있나요?',
+      answer: '성공한 파일만 모아 다운로드할 수 있습니다. 파일 목록에서 마켓별 실패 이유를 확인하세요. 설정을 바꾸면 기존 결과가 초기화되므로 성공한 파일을 먼저 저장하세요.',
+    },
+    localProcessing,
+  ],
+}
+
+export const allToolPages = [...Object.values(toolPages), multiMarketPage, ...marketPages]
 
 export function toolPageForPath(pathname: string): ToolPage | MarketPage | undefined {
   const path = pathname.replace(/\/$/, '') || '/'
   return allToolPages.find(page => page.path === path)
+}
+
+export function appStructuredData(page: ToolPage, address: string) {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'WebApplication',
+    name: page.heading,
+    url: address,
+    description: page.description,
+    applicationCategory: 'MultimediaApplication',
+    operatingSystem: 'Web',
+    inLanguage: 'ko',
+    offers: { '@type': 'Offer', price: '0', priceCurrency: 'KRW' },
+  }
 }
 
 export function faqStructuredData(faq: readonly FaqEntry[]) {
